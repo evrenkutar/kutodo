@@ -13,7 +13,6 @@ defmodule KuToDoWeb.TasksPage do
   state :username, :string, default: ""
   state :picture, :string, default: ""
   state :assigning, :map, default: @no_task
-  state :registering, :boolean, default: false
   state :board, :map, default: %{}
   state :sidebar_open, :boolean, default: true
   state :drawer_open, :boolean, default: false
@@ -63,16 +62,14 @@ defmodule KuToDoWeb.TasksPage do
     </header>
     {%if @username == ""}
       <main class="auth">
-        <h1>{if(@registering, do: "Create account", else: "Sign in")}</h1>
+        <h1>Sign in</h1>
         <p>Keep personal lists private or share them with others.</p>
-        <form method="post" $submit={command: :authenticate, params: %{register: @registering}}>
+        <form method="post" $submit={command: :authenticate}>
           <label>Username<input name="username" autocomplete="username" required minlength="3" maxlength="32" /></label>
-          <label>Password<input name="password" type="password" autocomplete={if(@registering, do: "new-password", else: "current-password")} required minlength="12" maxlength="128" /></label>
-          {%if @registering}<small>Use at least 12 characters for your password.</small>{/if}
+          <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" /></label>
           {%if @error != ""}<p role="alert">{@error}</p>{/if}
-          <button class="add" type="submit">{if(@registering, do: "Create account", else: "Sign in")}</button>
+          <button class="add" type="submit">Sign in</button>
         </form>
-        <button class="link" $click="switch_mode">{if(@registering, do: "Back to sign in", else: "Create account")}</button>
       </main>
     {%else}
       <dialog id="profile" $ref="profile" aria-labelledby="profile-heading">
@@ -298,9 +295,6 @@ defmodule KuToDoWeb.TasksPage do
   def action(:invite, params, component),
     do: put_state(component, invite: params.event.value, error: "")
 
-  def action(:switch_mode, _, component),
-    do: put_state(component, registering: !component.state.registering, error: "")
-
   def action(:failed, params, component), do: put_state(component, error: params.message)
 
   def action(:display, params, component) do
@@ -309,7 +303,6 @@ defmodule KuToDoWeb.TasksPage do
       username: params.username,
       picture: params.picture,
       board: params.board,
-      registering: false,
       drawer_open: false,
       settings: params.settings,
       draft: "",
@@ -319,15 +312,8 @@ defmodule KuToDoWeb.TasksPage do
     )
   end
 
-  def command(
-        :authenticate,
-        %{register: register, event: %{"username" => name, "password" => password}},
-        server
-      ) do
-    result =
-      if register, do: Accounts.register(name, password), else: Accounts.sign_in(name, password)
-
-    case result do
+  def command(:authenticate, %{event: %{"username" => name, "password" => password}}, server) do
+    case Accounts.sign_in(name, password) do
       {:ok, id} ->
         Accounts.sign_out(get_session(server, :token))
         token = Accounts.start_session(id)

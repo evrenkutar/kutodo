@@ -11,12 +11,20 @@ defmodule KuToDo.TasksTest do
     %{owner: owner, member: member, password: password, list: Tasks.workspace(owner).active.id}
   end
 
+  test "the old registration request cannot create an account", ctx do
+    form = %{register: true, event: %{"username" => "carol", "password" => ctx.password}}
+    server = KuToDoWeb.TasksPage.command(:authenticate, form, %Hologram.Server{})
+
+    assert server.next_action.name == :failed
+    assert Repo.query!("SELECT id FROM users WHERE username = 'carol'").rows == []
+  end
+
   test "form submissions create a private list, add a task and share it with a member", ctx do
     alias KuToDoWeb.TasksPage
 
-    form = %{register: true, event: %{"username" => "carol", "password" => ctx.password}}
+    form = %{event: %{"username" => "alice", "password" => ctx.password}}
     server = TasksPage.command(:authenticate, form, %Hologram.Server{})
-    assert server.next_action.params.username == "carol"
+    assert server.next_action.params.username == "alice"
     server = TasksPage.command(:create_list, %{event: %{"name" => "Dinner"}}, server)
     list = server.next_action.params.board.active
     assert list.name == "Dinner"
@@ -106,7 +114,7 @@ defmodule KuToDo.TasksTest do
   test "removal requires confirmation and the last list can be replaced", ctx do
     alias KuToDoWeb.TasksPage
 
-    form = %{register: false, event: %{"username" => "alice", "password" => ctx.password}}
+    form = %{event: %{"username" => "alice", "password" => ctx.password}}
     server = TasksPage.command(:authenticate, form, %Hologram.Server{})
     params = %{list_id: ctx.list}
     server = TasksPage.command(:remove_list, params, server)
@@ -182,7 +190,7 @@ defmodule KuToDo.TasksTest do
     alias KuToDo.ProfilePictures
     alias KuToDoWeb.TasksPage
 
-    login = %{register: false, event: %{"username" => "bob", "password" => ctx.password}}
+    login = %{event: %{"username" => "bob", "password" => ctx.password}}
     server = TasksPage.command(:authenticate, login, %Hologram.Server{})
     pixels = Base.encode64(:binary.copy(<<12, 45, 78, 255>>, 96 * 96))
     params = %{user_id: ctx.owner, event: %{"pixels" => pixels}}

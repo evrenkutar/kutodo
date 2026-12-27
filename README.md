@@ -4,7 +4,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 ## Accounts and lists
 
-1. Select **Create account**. Choose a unique username (3 to 32 letters, numbers or underscores) and a password of at least 12 characters. Sign in with the same username on your other devices.
+1. Sign in with your existing username and password. Public registration is disabled.
 2. Open the left menu to switch lists or enter a name and select **+ New list**. New lists are private. Use the button beside KuToDo to show or hide the menu.
 3. As the owner, select the gear beside the list name to open **List settings**. To rename the list, edit its name and select **Rename**.
 4. To share the list, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see their changes. Select **Remove access** to revoke a membership.
@@ -34,7 +34,9 @@ docker build -t kutodo .
 docker run --rm -p 127.0.0.1:4000:4000 -v kutodo_tasks:/app/data kutodo
 ```
 
-Use a single instance per database. For persistent sessions, set `SECRET_KEY_BASE` to a long random secret in the container environment. With the default per-boot key, sign in again after restarting the server. Passwords are hashed with Argon2id. Use HTTPS before allowing non-local access. Registration is open to anyone who can reach the app.
+Use a single instance per database. For persistent sessions, set `SECRET_KEY_BASE` to a long random secret in the container environment. With the default per-boot key, sign in again after restarting the server. Passwords are hashed with Argon2id. Use HTTPS before allowing non-local access.
+
+For a fresh database, provision accounts on the server with `KuToDo.Accounts.register(username, password)`. Use 3 to 32 letters, numbers or underscores for the username and 12 to 128 characters for the password.
 
 ## Local development
 

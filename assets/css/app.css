@@ -40,9 +40,8 @@
   .add { @apply bg-pine px-4 py-3 font-semibold whitespace-nowrap text-white hover:bg-emerald-800; }
   .auth { @apply mx-auto max-w-md sm:mt-12; }
   .auth > p, .empty p { @apply mt-2 text-muted; }
-  .auth form { @apply mt-6 mb-3 flex-col gap-4; }
+  .auth form { @apply mt-6 flex-col gap-4; }
   .auth label { @apply grid gap-1.5 text-sm font-semibold; }
-  .auth small { @apply text-muted; }
   .workspace { @apply flex items-start gap-6; }
   .menu-toggle { @apply size-10 shrink-0 place-items-center border border-stone-200 bg-white text-pine hover:bg-mint; }
   .backdrop { @apply fixed inset-0 z-10 rounded-none bg-ink/40 md:hidden; }
