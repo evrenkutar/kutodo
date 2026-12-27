@@ -3,7 +3,7 @@ defmodule KuToDoWeb.Endpoint do
 
   alias KuToDo.{Accounts, ProfilePictures}
 
-  plug Plug.Static, at: "/", from: :kutodo, only: ~w(app.css favicon.svg profile.js)
+  plug Plug.Static, at: "/", from: :kutodo, only: ~w(app.css favicon.svg profile.js import.js)
 
   if code_reloading? do
     plug Phoenix.CodeReloader

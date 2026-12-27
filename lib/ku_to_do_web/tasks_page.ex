@@ -3,7 +3,7 @@ defmodule KuToDoWeb.TasksPage do
 
   use Hologram.JS
 
-  alias KuToDo.{Accounts, ProfilePictures, Tasks}
+  alias KuToDo.{Accounts, MicrosoftToDo, ProfilePictures, Tasks}
   alias KuToDoWeb.Avatar
 
   route "/"
@@ -21,6 +21,7 @@ defmodule KuToDoWeb.TasksPage do
   state :new_list, :string, default: ""
   state :invite, :string, default: ""
   state :error, :string, default: ""
+  state :notice, :string, default: ""
 
   def init(_params, component, server) do
     case current_user(server) do
@@ -72,6 +73,24 @@ defmodule KuToDoWeb.TasksPage do
         </form>
       </main>
     {%else}
+      <dialog id="import-lists" $ref="import_lists" aria-labelledby="import-heading">
+        <h2 id="import-heading">Import from Microsoft To Do</h2>
+        <p class="mt-2 text-sm text-muted">Import into private lists. If a private list has the same name, only new tasks will be added. Completed items and duplicates are skipped.</p>
+        <form method="post" $submit={command: :import_lists}>
+          <label for="exports" class="font-semibold">Choose JSON files</label>
+          <input id="exports" type="file" accept=".json,application/json" multiple required />
+          <small>One list per file. Up to 50 files, 5 MB total.</small>
+          <p aria-live="polite" class="max-h-28 overflow-y-auto text-sm wrap-anywhere"></p>
+          <label class="flex items-start gap-2 text-sm">
+            <input class="mt-1 accent-pine" type="checkbox" name="steps" checked />
+            Include unchecked steps as separate tasks
+          </label>
+          <input type="hidden" name="export_data" />
+          <p role="alert" class="wrap-anywhere" hidden></p>
+          <button class="add disabled:opacity-50" type="submit" disabled>Import</button>
+        </form>
+        <button class="link mt-3" $click="close_dialog">Cancel</button>
+      </dialog>
       <dialog id="profile" $ref="profile" aria-labelledby="profile-heading">
         <h2 id="profile-heading">Profile picture</h2>
         <form method="post" $submit={command: :save_picture}>
@@ -135,8 +154,10 @@ defmodule KuToDoWeb.TasksPage do
             <input name="name" placeholder="New list name" aria-label="New list name" required maxlength="60" value={@new_list} $change="name_list" />
             <button class="add" type="submit">+ New list</button>
           </form>
+          <button class="link" aria-haspopup="dialog" $click="open_import">Import lists</button>
         </aside>
         <main aria-labelledby="heading">
+          {%if @notice != ""}<p class="mb-4 rounded-xl bg-mint px-4 py-3 text-sm text-pine" aria-live="polite">{@notice}</p>{/if}
           {%if @board.active}
             <div class="heading">
               <h1 id="heading">{%if @board.active.icon != ""}<span aria-hidden="true">{@board.active.icon} </span>{/if}{@board.active.name}</h1>
@@ -252,6 +273,11 @@ defmodule KuToDoWeb.TasksPage do
     """
   end
 
+  def action(:open_import, _, component) do
+    JS.element(:import_lists) |> JS.call(:showModal, [])
+    component
+  end
+
   def action(:edit_profile, _, component) do
     JS.element(:profile) |> JS.call(:showModal, [])
     component
@@ -308,6 +334,7 @@ defmodule KuToDoWeb.TasksPage do
       draft: "",
       new_list: "",
       invite: "",
+      notice: Map.get(params, :notice, ""),
       error: params.error
     )
   end
@@ -362,7 +389,7 @@ defmodule KuToDoWeb.TasksPage do
             put_action(server, :picture_saved, picture: picture, board: board)
 
           {:error, message} ->
-            display(server, user, get_session(server, :selected), "closed", message)
+            display(server, user, get_session(server, :selected), error: message)
         end
 
       user ->
@@ -370,10 +397,16 @@ defmodule KuToDoWeb.TasksPage do
 
         case perform(user.id, name, params) do
           {:ok, list_id} ->
-            display(server, user, list_id, settings)
+            display(server, user, list_id, settings: settings)
+
+          {:ok, list_id, notice} ->
+            display(server, user, list_id, notice: notice)
 
           {:error, message} ->
-            display(server, user, get_session(server, :selected), settings, message)
+            display(server, user, get_session(server, :selected),
+              settings: settings,
+              error: message
+            )
         end
     end
   end
@@ -381,7 +414,7 @@ defmodule KuToDoWeb.TasksPage do
   defp current_user(server),
     do: Accounts.current_user(server.user_id, get_session(server, :token))
 
-  defp display(server, user, list_id, settings \\ "closed", error \\ "") do
+  defp display(server, user, list_id, opts \\ []) do
     board = Tasks.workspace(user.id, list_id)
 
     server
@@ -390,9 +423,20 @@ defmodule KuToDoWeb.TasksPage do
       username: user.username,
       picture: user.picture,
       board: board,
-      error: error,
-      settings: settings
+      error: Keyword.get(opts, :error, ""),
+      notice: Keyword.get(opts, :notice, ""),
+      settings: Keyword.get(opts, :settings, "closed")
     )
+  end
+
+  defp perform(user, :import_lists, %{event: %{"export_data" => json} = form}) do
+    with {:ok, stats} <- MicrosoftToDo.import_lists(user, json, form["steps"] == true) do
+      notice =
+        "New lists: #{stats.created}. Tasks added: #{stats.added}. " <>
+          "Skipped: #{stats.done} completed, #{stats.duplicates} duplicates."
+
+      {:ok, stats.first, notice}
+    end
   end
 
   defp perform(_, :select, %{list_id: id}), do: {:ok, id}

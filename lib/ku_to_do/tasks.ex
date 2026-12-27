@@ -92,8 +92,11 @@ defmodule KuToDo.Tasks do
         do: %{id: id, title: title, done: done == 1, assignee: assignee, starred: starred == 1}
   end
 
+  def list_name(value), do: text(value, 60)
+  def task_title(value), do: text(value, 200)
+
   def create_list(user_id, name) when is_integer(user_id) do
-    with {:ok, name} <- text(name, 60) do
+    with {:ok, name} <- list_name(name) do
       [[id]] =
         Repo.query!("INSERT INTO lists (owner_id, name) VALUES (?, ?) RETURNING id", [
           user_id,
@@ -125,7 +128,7 @@ defmodule KuToDo.Tasks do
   def edit(_, _, _), do: @denied
 
   defp apply_change(list_id, {:add, title}, _, _) do
-    with {:ok, title} <- text(title, 200) do
+    with {:ok, title} <- task_title(title) do
       Repo.query!("INSERT INTO tasks (list_id, title) VALUES (?, ?)", [list_id, title])
       {:ok, list_id}
     end
@@ -182,7 +185,7 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(list_id, {:rename, name}, true, _) do
-    with {:ok, name} <- text(name, 60) do
+    with {:ok, name} <- list_name(name) do
       Repo.query!("UPDATE lists SET name = ? WHERE id = ?", [name, list_id])
       {:ok, list_id}
     end
