@@ -12,10 +12,10 @@
 @layer base {
   body { background-image: radial-gradient(#dde1d5 1px, transparent 1px); background-size: 20px 20px; }
   header { @apply mb-7 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-pine sm:gap-3; }
-  section { @apply rounded-3xl border border-stone-200 bg-white p-4 shadow-lg shadow-pine/5 sm:p-8; }
+  main { @apply min-w-0 flex-1 rounded-3xl border border-stone-200 bg-white p-4 shadow-lg shadow-pine/5 sm:p-8; }
   h1 { @apply min-w-0 text-3xl font-bold tracking-tight wrap-anywhere; }
   h2 { @apply mt-3 text-xl font-semibold tracking-tight; }
-  button, summary, input[type=checkbox] { @apply cursor-pointer; }
+  button, input[type=checkbox] { @apply cursor-pointer; }
   button { @apply rounded-xl transition-colors; }
   input:not([type=checkbox]) { @apply w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-3 text-base font-normal text-ink; }
   :focus-visible { @apply outline-2 outline-offset-2 outline-emerald-600; }
@@ -25,26 +25,40 @@
 
 @layer components {
   .account { @apply ml-auto truncate text-sm font-medium tracking-normal text-muted; }
-  .link, summary { @apply text-sm font-semibold tracking-normal whitespace-nowrap text-pine hover:underline; }
-  .link { @apply min-h-9 px-1; }
+  .link { @apply min-h-9 px-1 text-sm font-semibold tracking-normal whitespace-nowrap text-pine hover:underline; }
   .add { @apply bg-pine px-4 py-3 font-semibold whitespace-nowrap text-white hover:bg-emerald-800; }
   .auth { @apply mx-auto max-w-md sm:mt-12; }
   .auth > p, .empty p { @apply mt-2 text-muted; }
   .auth form { @apply mt-6 mb-3 flex-col gap-4; }
   .auth label { @apply grid gap-1.5 text-sm font-semibold; }
   .auth small { @apply text-muted; }
-  nav { @apply mb-4 flex flex-wrap gap-2; }
-  nav button { @apply max-w-full border border-stone-200 bg-white px-4 py-2 text-left font-semibold wrap-anywhere hover:border-pine; }
-  nav button.selected { @apply border-pine bg-pine text-white; }
+  .workspace { @apply flex items-start gap-6; }
+  .menu-toggle { @apply size-10 shrink-0 place-items-center border border-stone-200 bg-white text-pine hover:bg-mint; }
+  .backdrop { @apply fixed inset-0 z-10 rounded-none bg-ink/40 md:hidden; }
+  .sidebar {
+    @apply fixed inset-y-0 left-0 z-20 w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto bg-white p-4 shadow-lg;
+    @apply md:sticky md:top-4 md:z-auto md:max-h-[calc(100dvh-2rem)] md:w-60 md:shrink-0 md:rounded-3xl md:border md:border-stone-200 md:shadow-pine/5;
+    @apply hidden max-md:data-[drawer=open]:flex md:data-[sidebar=open]:flex;
+  }
+  @media (width < 48rem) {
+    body:has(.backdrop) { overflow: hidden; }
+    body:has(.backdrop) :is(header, main) { interactivity: inert; }
+  }
+  nav { @apply flex flex-col gap-1; }
+  nav button { @apply px-3 py-2 text-left font-semibold wrap-anywhere hover:bg-paper; }
+  nav button[aria-current=true] { @apply bg-pine text-white; }
   nav small { @apply block text-xs font-normal opacity-80; }
-  .new-list { @apply mb-5; }
-  .heading { @apply flex items-center justify-between gap-2; }
-  [role=status] { @apply shrink-0 rounded-full bg-mint px-3 py-1 text-sm font-semibold text-pine; }
-  .access { @apply my-3 flex flex-wrap items-start justify-between gap-2 text-sm text-muted; }
-  .access details { @apply min-w-0 flex-1; }
-  .access span, summary { @apply leading-9; }
-  details form { @apply my-2; }
-  details p { @apply flex flex-wrap items-center justify-between gap-2 wrap-anywhere; }
+  .new-list { @apply flex-col border-t border-stone-200 pt-4; }
+  .heading { @apply flex items-center gap-2; }
+  [role=status] { @apply ml-auto shrink-0 rounded-full bg-mint px-3 py-1 text-sm font-semibold text-pine; }
+  .heading [aria-expanded=true] { @apply bg-mint; }
+  .access, .member { @apply flex flex-wrap items-center justify-between gap-2 text-sm text-muted wrap-anywhere; }
+  .access { @apply my-2; }
+  .settings { @apply mb-4 rounded-2xl border border-stone-200 bg-paper p-3 text-sm sm:p-4; }
+  .settings label { @apply block font-semibold; }
+  .settings form { @apply mt-1 mb-3; }
+  .settings [role=alert] { @apply mt-0 mb-4 wrap-anywhere; }
+  .danger { @apply bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800; }
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
   ul { @apply mt-5 divide-y divide-stone-200; }

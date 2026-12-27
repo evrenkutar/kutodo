@@ -21,9 +21,14 @@ defmodule KuToDo.Tasks do
           end
 
         # Only fetch data for a list from the authorized result, never the supplied ID directly.
-        active = Enum.find(lists, &(&1.id == selected)) || List.first(lists)
-        members = if active.mine, do: members(active.id), else: []
-        {:ok, %{lists: lists, active: active, members: members, tasks: tasks(active.id)}}
+        case Enum.find(lists, &(&1.id == selected)) || List.first(lists) do
+          nil ->
+            {:ok, %{lists: [], active: nil, members: [], tasks: []}}
+
+          active ->
+            members = if active.mine, do: members(active.id), else: []
+            {:ok, %{lists: lists, active: active, members: members, tasks: tasks(active.id)}}
+        end
       end)
 
     result
@@ -88,6 +93,18 @@ defmodule KuToDo.Tasks do
 
   defp apply_change(list_id, {:delete, id}, _, _) when is_integer(id) do
     change_one("DELETE FROM tasks WHERE list_id = ? AND id = ?", list_id, id)
+  end
+
+  defp apply_change(list_id, {:rename, name}, true, _) do
+    with {:ok, name} <- text(name, 60) do
+      Repo.query!("UPDATE lists SET name = ? WHERE id = ?", [name, list_id])
+      {:ok, list_id}
+    end
+  end
+
+  defp apply_change(list_id, :remove_list, true, _) do
+    Repo.query!("DELETE FROM lists WHERE id = ?", [list_id])
+    {:ok, nil}
   end
 
   defp apply_change(list_id, {:share, name}, true, user_id) do

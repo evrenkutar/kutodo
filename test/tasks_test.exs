@@ -85,6 +85,38 @@ defmodule KuToDo.TasksTest do
     assert Tasks.workspace(ctx.owner, shared).tasks == []
   end
 
+  test "only the owner can rename or remove a shared list", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:add, "Pack"})
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:share, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, {:rename, "Trip"})
+    assert {:error, _} = Tasks.edit(member, list, :remove_list)
+    assert {:error, _} = Tasks.edit(owner, list, {:rename, "  "})
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:rename, " Trip "})
+    shared = Tasks.workspace(member, list)
+    assert shared.active.name == "Trip"
+    assert [%{title: "Pack"}] = shared.tasks
+
+    assert {:ok, nil} = Tasks.edit(owner, list, :remove_list)
+    assert Tasks.workspace(member, list).active.id != list
+    assert Repo.query!("SELECT id FROM tasks WHERE list_id = ?", [list]).rows == []
+    assert Repo.query!("SELECT user_id FROM memberships WHERE list_id = ?", [list]).rows == []
+  end
+
+  test "removal requires confirmation and the last list can be replaced", ctx do
+    alias KuToDoWeb.TasksPage
+
+    form = %{register: false, event: %{"username" => "alice", "password" => ctx.password}}
+    server = TasksPage.command(:authenticate, form, %Hologram.Server{})
+    params = %{list_id: ctx.list}
+    server = TasksPage.command(:remove_list, params, server)
+    assert server.next_action.params.board.active.id == ctx.list
+    server = TasksPage.command(:remove_list, Map.put(params, :confirmed, true), server)
+    assert %{active: nil, lists: [], tasks: []} = server.next_action.params.board
+    server = TasksPage.command(:create_list, %{event: %{"name" => "Next"}}, server)
+    assert server.next_action.params.board.active.name == "Next"
+  end
+
   test "invalid names and titles are rejected", ctx do
     for value <- [nil, " \t", String.duplicate("a", 201)] do
       assert {:error, _} = Tasks.create_list(ctx.owner, value)

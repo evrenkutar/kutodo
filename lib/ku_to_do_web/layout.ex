@@ -16,7 +16,7 @@ defmodule KuToDoWeb.Layout do
         <Runtime />
       </head>
       <body class="min-h-screen bg-paper font-sans text-ink antialiased">
-        <main class="mx-auto w-full max-w-2xl px-4 py-8 sm:px-8 sm:py-14"><slot /></main>
+        <div class="mx-auto w-full max-w-5xl px-4 py-6 sm:px-8 sm:py-12 has-[.auth]:max-w-2xl"><slot /></div>
       </body>
     </html>
     """

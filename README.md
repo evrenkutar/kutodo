@@ -5,9 +5,10 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 ## Accounts and lists
 
 1. Select **Create account**. Choose a unique username (3 to 32 letters, numbers or underscores) and a password of at least 12 characters. Sign in with the same username on your other devices.
-2. Add tasks to **My tasks**, or enter a name and select **+ New list**. New lists are private.
-3. To share a list, open **Share list**, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see changes from other users.
-4. As the owner, open **Manage sharing** and select **Remove access** to revoke a membership. After the last member is removed the list is private again.
+2. Open the left menu to switch lists or enter a name and select **+ New list**. New lists are private. Use the button beside KuToDo to show or hide the menu.
+3. As the owner, select the gear beside the list name to open **List settings**. To rename the list, edit its name and select **Rename**.
+4. To share the list, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see their changes. Select **Remove access** to revoke a membership.
+5. To permanently delete a list and its tasks for everyone, select **Remove list**, check the list name and select **Confirm removal**.
 
 ## Docker
 
