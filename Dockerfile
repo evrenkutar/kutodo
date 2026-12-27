@@ -6,8 +6,14 @@ WORKDIR /app
 ENV MIX_ENV=prod
 RUN mix local.hex --force && mix local.rebar --force
 COPY mix.exs mix.lock ./
+RUN mix deps.get --only prod --check-locked
 COPY config/config.exs config/
-RUN mix deps.get --only prod --check-locked && mix deps.compile
+RUN mix deps.compile
+
+# Cache the platform-specific tools before application changes invalidate the build.
+RUN mix tailwind.install --if-missing \
+    && mix run --no-start --no-compile -e 'Hologram.Compiler.Esbuild.install!(Hologram.Reflection.esbuild_dir())'
+
 COPY lib lib
 COPY priv priv
 COPY assets assets
