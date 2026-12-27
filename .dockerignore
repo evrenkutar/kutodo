@@ -1,0 +1,8 @@
+*
+!mix.exs
+!mix.lock
+!config/
+!lib/
+!priv/
+!assets/
+priv/static/app.css

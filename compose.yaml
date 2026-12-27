@@ -1,0 +1,12 @@
+services:
+  kutodo:
+    build: .
+    environment:
+      - SECRET_KEY_BASE
+    ports:
+      - "127.0.0.1:${PORT:-4000}:4000"
+    volumes:
+      - tasks:/app/data
+
+volumes:
+  tasks:

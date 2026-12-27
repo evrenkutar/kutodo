@@ -1,0 +1,53 @@
+# KuToDo
+
+A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQLite.
+
+## Accounts and lists
+
+1. Select **Create account**. Choose a unique username (3 to 32 letters, numbers or underscores) and a password of at least 12 characters. Sign in with the same username on your other devices.
+2. Add tasks to **My tasks**, or enter a name and select **+ New list**. New lists are private.
+3. To share a list, open **Share list**, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see changes from other users.
+4. As the owner, open **Manage sharing** and select **Remove access** to revoke a membership. After the last member is removed the list is private again.
+
+## Docker
+
+With Docker Engine and Compose installed, run from the project directory:
+
+```sh
+docker compose up --build
+```
+
+Open http://localhost:4000. Use `PORT=4100 docker compose up --build` to choose another host port. Compose binds to localhost. The SQLite database lives in the `tasks` volume at `/app/data/kutodo.db`. Migrations run at startup.
+
+To run directly with Docker:
+
+```sh
+docker build -t kutodo .
+docker run --rm -p 127.0.0.1:4000:4000 -v kutodo_tasks:/app/data kutodo
+```
+
+Use a single instance per database. For persistent sessions, set `SECRET_KEY_BASE` to a long random secret in the container environment. With the default per-boot key, sign in again after restarting the server. Passwords are hashed with Argon2id. Use HTTPS before allowing non-local access. Registration is open to anyone who can reach the app.
+
+## Local development
+
+Use Elixir 1.19.7, Erlang/OTP 28.5.0.9, Make and a C compiler. On Linux, install `inotify-tools` for live reload.
+
+```sh
+mix local.hex --force
+mix local.rebar --force
+mix deps.get
+mix tailwind kutodo
+mix holo
+```
+
+Open http://localhost:4000. To change the local database path from `data/kutodo.db`, set `DATABASE_PATH`. Edit `assets/css/app.css` and the Hologram templates in `lib/ku_to_do_web` to customize the UI. Tailwind runs in watch mode during development.
+
+## Checks
+
+```sh
+mix format --check-formatted
+mix test --warnings-as-errors
+MIX_ENV=prod mix assets.deploy
+MIX_ENV=prod mix compile --warnings-as-errors
+MIX_ENV=prod mix release --overwrite
+```
