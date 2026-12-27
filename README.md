@@ -10,6 +10,12 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 4. To share the list, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see their changes. Select **Remove access** to revoke a membership.
 5. To permanently delete a list and its tasks for everyone, select **Remove list**, check the list name and select **Confirm removal**.
 
+## Organizing tasks
+
+- Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
+- As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
+- On a shared list, choose a member beside a task to assign it, or choose **Unassigned**. Owners and members can change assignments. Removing a member clears their assignments on that list.
+
 ## Docker
 
 With Docker Engine and Compose installed, run from the project directory:

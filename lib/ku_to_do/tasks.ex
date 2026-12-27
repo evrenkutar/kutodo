@@ -3,21 +3,47 @@ defmodule KuToDo.Tasks do
   alias KuToDo.{Accounts, Repo}
 
   @denied {:error, "List unavailable."}
+  @icons [
+    {"", "No icon"},
+    {"🏠", "Home"},
+    {"💼", "Work"},
+    {"🛒", "Shopping"},
+    {"✈️", "Travel"},
+    {"📚", "Study"},
+    {"🌱", "Garden"},
+    {"🍽️", "Meals"},
+    {"🎯", "Goals"},
+    {"🎉", "Events"},
+    {"💡", "Ideas"},
+    {"❤️", "Health"}
+  ]
+
+  def icons, do: @icons
 
   def workspace(user_id, selected \\ nil) when is_integer(user_id) do
     {:ok, result} =
       Repo.transact(fn ->
         sql = """
-        SELECT l.id, l.name, u.username, l.owner_id, EXISTS (
-          SELECT 1 FROM memberships WHERE list_id = l.id
-        ) FROM lists l JOIN users u ON u.id = l.owner_id
+        SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
+               EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
+        FROM lists l JOIN users u ON u.id = l.owner_id
+        LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?
         WHERE l.owner_id = ? OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?)
-        ORDER BY l.id
+        ORDER BY starred DESC, l.id
         """
 
         lists =
-          for [id, name, owner, owner_id, shared] <- Repo.query!(sql, [user_id, user_id]).rows do
-            %{id: id, name: name, owner: owner, mine: user_id == owner_id, shared: shared == 1}
+          for [id, name, icon, owner, owner_id, starred, shared] <-
+                Repo.query!(sql, [user_id, user_id, user_id]).rows do
+            %{
+              id: id,
+              name: name,
+              icon: icon,
+              owner: owner,
+              mine: user_id == owner_id,
+              shared: shared == 1,
+              starred: starred == 1
+            }
           end
 
         # Only fetch data for a list from the authorized result, never the supplied ID directly.
@@ -26,8 +52,13 @@ defmodule KuToDo.Tasks do
             {:ok, %{lists: [], active: nil, members: [], tasks: []}}
 
           active ->
-            members = if active.mine, do: members(active.id), else: []
-            {:ok, %{lists: lists, active: active, members: members, tasks: tasks(active.id)}}
+            {:ok,
+             %{
+               lists: lists,
+               active: active,
+               members: members(active.id),
+               tasks: tasks(active.id, user_id)
+             }}
         end
       end)
 
@@ -41,11 +72,17 @@ defmodule KuToDo.Tasks do
     for [username] <- Repo.query!(sql, [list_id]).rows, do: username
   end
 
-  defp tasks(list_id) do
-    sql = "SELECT id, title, done FROM tasks WHERE list_id = ? ORDER BY id DESC"
+  defp tasks(list_id, user_id) do
+    sql = """
+    SELECT t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred
+    FROM tasks t
+    LEFT JOIN users u ON u.id = t.assignee_id
+    LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
+    WHERE t.list_id = ? ORDER BY starred DESC, t.id DESC
+    """
 
-    for [id, title, done] <- Repo.query!(sql, [list_id]).rows,
-        do: %{id: id, title: title, done: done == 1}
+    for [id, title, done, assignee, starred] <- Repo.query!(sql, [user_id, list_id]).rows,
+        do: %{id: id, title: title, done: done == 1, assignee: assignee, starred: starred == 1}
   end
 
   def create_list(user_id, name) when is_integer(user_id) do
@@ -84,6 +121,48 @@ defmodule KuToDo.Tasks do
     with {:ok, title} <- text(title, 200) do
       Repo.query!("INSERT INTO tasks (list_id, title) VALUES (?, ?)", [list_id, title])
       {:ok, list_id}
+    end
+  end
+
+  defp apply_change(list_id, :star_list, _, user_id) do
+    toggle_star(:list, list_id, user_id)
+    {:ok, list_id}
+  end
+
+  defp apply_change(list_id, {:star_task, id}, _, user_id) when is_integer(id) do
+    case Repo.query!("SELECT id FROM tasks WHERE list_id = ? AND id = ?", [list_id, id]).rows do
+      [[^id]] ->
+        toggle_star(:task, id, user_id)
+        {:ok, list_id}
+
+      [] ->
+        @denied
+    end
+  end
+
+  defp apply_change(list_id, {:assign, id, ""}, _, _) when is_integer(id) do
+    change_one("UPDATE tasks SET assignee_id = NULL WHERE list_id = ? AND id = ?", list_id, id)
+  end
+
+  defp apply_change(list_id, {:assign, id, username}, _, _) when is_integer(id) do
+    sql = """
+    UPDATE tasks SET assignee_id = m.user_id
+    FROM memberships m JOIN users u ON u.id = m.user_id
+    WHERE tasks.list_id = m.list_id AND tasks.list_id = ? AND tasks.id = ? AND u.username = ?
+    """
+
+    case Repo.query!(sql, [list_id, id, Accounts.normalize(username)]).num_rows do
+      1 -> {:ok, list_id}
+      _ -> {:error, "Choose a current member of this list."}
+    end
+  end
+
+  defp apply_change(list_id, {:icon, icon}, true, _) do
+    if List.keymember?(@icons, icon, 0) do
+      Repo.query!("UPDATE lists SET icon = ? WHERE id = ?", [icon, list_id])
+      {:ok, list_id}
+    else
+      {:error, "Choose a list icon."}
     end
   end
 
@@ -126,6 +205,14 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(_, _, _, _), do: @denied
+
+  defp toggle_star(kind, id, user_id) when kind in [:list, :task] do
+    delete = "DELETE FROM #{kind}_stars WHERE #{kind}_id = ? AND user_id = ?"
+
+    if Repo.query!(delete, [id, user_id]).num_rows == 0 do
+      Repo.query!("INSERT INTO #{kind}_stars (#{kind}_id, user_id) VALUES (?, ?)", [id, user_id])
+    end
+  end
 
   defp change_one(sql, list_id, value) do
     case Repo.query!(sql, [list_id, value]).num_rows do

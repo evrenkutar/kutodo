@@ -117,6 +117,67 @@ defmodule KuToDo.TasksTest do
     assert server.next_action.params.board.active.name == "Next"
   end
 
+  test "stars sort lists and tasks for the current user only", %{owner: owner, member: member} do
+    {:ok, list} = Tasks.create_list(owner, "Weekend")
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    {:ok, _} = Tasks.edit(owner, list, {:add, "First"})
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Second"})
+    [_, first] = Tasks.workspace(member, list).tasks
+    assert {:ok, ^list} = Tasks.edit(member, list, :star_list)
+    assert {:ok, ^list} = Tasks.edit(member, list, {:star_task, first.id})
+    board = Tasks.workspace(member)
+    assert [%{id: ^list, starred: true}, _] = board.lists
+    assert [%{title: "First", starred: true}, %{starred: false}] = board.tasks
+    owner_board = Tasks.workspace(owner, list)
+    refute owner_board.active.starred
+    assert [%{title: "Second"}, %{starred: false}] = owner_board.tasks
+    assert {:ok, ^list} = Tasks.edit(member, list, :star_list)
+    assert {:ok, ^list} = Tasks.edit(member, list, {:star_task, first.id})
+    assert Tasks.workspace(member, list).tasks == owner_board.tasks
+    refute Tasks.workspace(member, list).active.starred
+  end
+
+  test "only owners set a list's shared icon", %{owner: owner, member: member, list: list} do
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, {:icon, "🏠"})
+    assert {:error, _} = Tasks.edit(owner, list, {:icon, "not an icon"})
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:icon, "🏠"})
+    assert Tasks.workspace(member, list).active.icon == "🏠"
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:icon, ""})
+    assert Tasks.workspace(member, list).active.icon == ""
+  end
+
+  test "assignments are restricted to this list's current members", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    {:ok, carol} = Accounts.register("carol", ctx.password)
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Pack"})
+    [%{id: task}] = Tasks.workspace(owner).tasks
+    assert {:error, _} = Tasks.edit(owner, list, {:assign, task, "bob"})
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    {:ok, other} = Tasks.create_list(owner, "Other")
+    {:ok, _} = Tasks.edit(owner, other, {:share, "carol"})
+    assert {:error, _} = Tasks.edit(carol, list, {:assign, task, "bob"})
+    assert {:error, _} = Tasks.edit(owner, other, {:assign, task, "carol"})
+    assert {:error, _} = Tasks.edit(owner, other, {:star_task, task})
+    assert {:error, _} = Tasks.edit(member, list, {:assign, task, "carol"})
+    {:ok, _} = Tasks.edit(owner, list, {:share, "carol"})
+    assert {:ok, ^list} = Tasks.edit(member, list, {:assign, task, "carol"})
+    assert [%{assignee: "carol"}] = Tasks.workspace(owner, list).tasks
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:assign, task, ""})
+    assert [%{assignee: nil}] = Tasks.workspace(member, list).tasks
+    {:ok, _} = Tasks.edit(owner, list, {:assign, task, "bob"})
+    {:ok, _} = Tasks.edit(member, list, {:star_task, task})
+    {:ok, _} = Tasks.edit(member, list, :star_list)
+    {:ok, _} = Tasks.edit(owner, list, {:revoke, "bob"})
+    assert {:error, _} = Tasks.edit(owner, list, {:assign, task, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, :star_list)
+    assert Tasks.workspace(carol, list).members == ["carol"]
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+
+    assert %{active: %{starred: false}, tasks: [%{assignee: nil, starred: false}]} =
+             Tasks.workspace(member, list)
+  end
+
   test "invalid names and titles are rejected", ctx do
     for value <- [nil, " \t", String.duplicate("a", 201)] do
       assert {:error, _} = Tasks.create_list(ctx.owner, value)

@@ -45,12 +45,20 @@
     body:has(.backdrop) :is(header, main) { interactivity: inert; }
   }
   nav { @apply flex flex-col gap-1; }
-  nav button { @apply px-3 py-2 text-left font-semibold wrap-anywhere hover:bg-paper; }
+  nav button { @apply flex items-center gap-2 px-3 py-2 text-left font-semibold wrap-anywhere hover:bg-paper; }
   nav button[aria-current=true] { @apply bg-pine text-white; }
   nav small { @apply block text-xs font-normal opacity-80; }
   .new-list { @apply flex-col border-t border-stone-200 pt-4; }
   .heading { @apply flex items-center gap-2; }
-  [role=status] { @apply ml-auto shrink-0 rounded-full bg-mint px-3 py-1 text-sm font-semibold text-pine; }
+  [role=status] { @apply shrink-0 rounded-full bg-mint px-3 py-1 text-sm font-semibold text-pine; }
+  .access .link { @apply ml-auto; }
+  .star { @apply grid size-10 shrink-0 place-items-center text-2xl leading-none text-muted hover:bg-amber-50; }
+  .star[aria-pressed=true], .favorite { @apply text-amber-600; }
+  nav [aria-current=true] .favorite { @apply text-amber-300; }
+  .icons { @apply mb-3 flex flex-wrap gap-1; }
+  .icons legend { @apply mb-1 font-semibold; }
+  .icons button { @apply size-10 border border-transparent text-xl hover:bg-white; }
+  .icons [aria-pressed=true] { @apply border-pine bg-mint; }
   .heading [aria-expanded=true] { @apply bg-mint; }
   .access, .member { @apply flex flex-wrap items-center justify-between gap-2 text-sm text-muted wrap-anywhere; }
   .access { @apply my-2; }
@@ -62,7 +70,11 @@
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
   ul { @apply mt-5 divide-y divide-stone-200; }
-  li { @apply flex items-center gap-2 py-2; }
+  li { @apply flex flex-wrap items-center gap-x-1 py-2; }
+  li select { @apply cursor-pointer truncate rounded-lg border border-stone-200 bg-white px-2 py-2 text-sm text-pine hover:border-pine sm:mr-2 sm:max-w-36; }
+  @media (width < 40rem) {
+    li select { @apply order-last ml-8 max-w-[calc(100%-2rem)]; flex-basis: calc(100% - 2rem); }
+  }
   li label { @apply flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 wrap-anywhere; }
   input[type=checkbox] { @apply size-5 shrink-0 accent-pine; }
   input:checked + span { @apply text-muted line-through; }

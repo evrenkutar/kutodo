@@ -81,7 +81,9 @@ defmodule KuToDoWeb.TasksPage do
           <nav aria-label="Lists">
             {%for list <- @board.lists}
               <button aria-current={if(list.id == @board.active.id, do: "true", else: "false")} $click={command: :select, params: %{list_id: list.id}}>
-                {list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small>
+                {%if list.icon != ""}<span aria-hidden="true">{list.icon}</span>{/if}
+                <span class="min-w-0 flex-1">{list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small></span>
+                {%if list.starred}<span class="favorite" aria-label="Starred">★</span>{/if}
               </button>
             {/for}
           </nav>
@@ -93,8 +95,10 @@ defmodule KuToDoWeb.TasksPage do
         <main aria-labelledby="heading">
           {%if @board.active}
             <div class="heading">
-              <h1 id="heading">{@board.active.name}</h1>
-              <span role="status">{Enum.count(@board.tasks, fn task -> !task.done end)} open</span>
+              <h1 id="heading">{%if @board.active.icon != ""}<span aria-hidden="true">{@board.active.icon} </span>{/if}{@board.active.name}</h1>
+              <button class="star ml-auto" aria-label="Star list" aria-pressed={if(@board.active.starred, do: "true", else: "false")} title="Star list" $click={command: :star_list, params: %{list_id: @board.active.id}}>
+                {if(@board.active.starred, do: "★", else: "☆")}
+              </button>
               {%if @board.active.mine}
                 <button class="menu-toggle grid" aria-label="List settings" title="List settings" aria-expanded={if(@settings == "closed", do: "false", else: "true")} $click="toggle_settings">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
@@ -105,6 +109,7 @@ defmodule KuToDoWeb.TasksPage do
               {/if}
             </div>
             <div class="access">
+              <span role="status">{Enum.count(@board.tasks, fn task -> !task.done end)} open</span>
               <span>{if(@board.active.mine, do: if(@board.active.shared, do: "Shared", else: "Private"), else: "Shared by " <> @board.active.owner)}</span>
               <button class="link" $click={command: :select, params: %{list_id: @board.active.id}}>Refresh</button>
             </div>
@@ -117,6 +122,14 @@ defmodule KuToDoWeb.TasksPage do
                     <button class="danger" $click={command: :remove_list, params: %{list_id: @board.active.id, confirmed: true}}>Confirm removal</button>
                   </div>
                 {%else}
+                  <fieldset class="icons">
+                    <legend>List icon</legend>
+                    {%for {icon, label} <- Tasks.icons()}
+                      <button aria-label={label} title={label} aria-pressed={if(icon == @board.active.icon, do: "true", else: "false")} $click={command: :icon, params: %{list_id: @board.active.id, icon: icon}}>
+                        {if(icon == "", do: "∅", else: icon)}
+                      </button>
+                    {/for}
+                  </fieldset>
                   <label for="list-name">Rename list</label>
                   <form $submit={command: :rename, params: %{list_id: @board.active.id}}>
                     <input id="list-name" name="name" required maxlength="60" value={@board.active.name} />
@@ -165,6 +178,17 @@ defmodule KuToDoWeb.TasksPage do
                       <input type="checkbox" checked={task.done} $change={command: :toggle, params: %{list_id: @board.active.id, id: task.id}} />
                       <span>{task.title}</span>
                     </label>
+                    {%if @board.active.shared}
+                      <select aria-label={"Assign " <> task.title} $change={command: :assign, params: %{list_id: @board.active.id, id: task.id}}>
+                        <option value="" selected={task.assignee == nil}>Unassigned</option>
+                        {%for member <- @board.members}
+                          <option value={member} selected={task.assignee == member}>{member}</option>
+                        {/for}
+                      </select>
+                    {/if}
+                    <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={command: :star_task, params: %{list_id: @board.active.id, id: task.id}}>
+                      {if(task.starred, do: "★", else: "☆")}
+                    </button>
                     <button class="delete" aria-label={"Delete " <> task.title} $click={command: :delete, params: %{list_id: @board.active.id, id: task.id}}>
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
@@ -262,7 +286,7 @@ defmodule KuToDoWeb.TasksPage do
         command(:logout, %{}, server)
 
       user ->
-        settings = if name in [:share, :revoke, :rename], do: "open", else: "closed"
+        settings = if name in [:share, :revoke, :rename, :icon], do: "open", else: "closed"
 
         case perform(user.id, name, params) do
           {:ok, list_id} ->
@@ -293,6 +317,14 @@ defmodule KuToDoWeb.TasksPage do
   defp perform(_, :select, %{list_id: id}), do: {:ok, id}
   defp perform(user, :create_list, %{event: %{"name" => name}}), do: Tasks.create_list(user, name)
 
+  defp perform(user, :star_list, %{list_id: list}), do: Tasks.edit(user, list, :star_list)
+
+  defp perform(user, :icon, %{list_id: list, icon: icon}),
+    do: Tasks.edit(user, list, {:icon, icon})
+
+  defp perform(user, :assign, %{list_id: list, id: id, event: %{value: username}}),
+    do: Tasks.edit(user, list, {:assign, id, username})
+
   defp perform(user, :rename, %{list_id: list, event: %{"name" => name}}),
     do: Tasks.edit(user, list, {:rename, name})
 
@@ -308,7 +340,7 @@ defmodule KuToDoWeb.TasksPage do
   defp perform(user, :revoke, %{list_id: list, member: name}),
     do: Tasks.edit(user, list, {:revoke, name})
 
-  defp perform(user, op, %{list_id: list, id: id}) when op in [:toggle, :delete],
+  defp perform(user, op, %{list_id: list, id: id}) when op in [:toggle, :delete, :star_task],
     do: Tasks.edit(user, list, {op, id})
 
   defp perform(_, _, _), do: {:error, "Invalid request."}
