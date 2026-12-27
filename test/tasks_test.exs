@@ -178,6 +178,38 @@ defmodule KuToDo.TasksTest do
              Tasks.workspace(member, list)
   end
 
+  test "pictures are scoped to the signed-in user and current collaborators", ctx do
+    alias KuToDo.ProfilePictures
+    alias KuToDoWeb.TasksPage
+
+    login = %{register: false, event: %{"username" => "bob", "password" => ctx.password}}
+    server = TasksPage.command(:authenticate, login, %Hologram.Server{})
+    pixels = Base.encode64(:binary.copy(<<12, 45, 78, 255>>, 96 * 96))
+    params = %{user_id: ctx.owner, event: %{"pixels" => pixels}}
+    saved = TasksPage.command(:save_picture, params, server)
+    key = saved.next_action.params.picture
+    assert <<137, "PNG", _::binary>> = ProfilePictures.fetch(ctx.member, key)
+    refute ProfilePictures.fetch(ctx.owner, key)
+    {:ok, _} = Tasks.edit(ctx.owner, ctx.list, {:share, "bob"})
+    assert %{"bob" => ^key} = Tasks.workspace(ctx.owner).pictures
+    assert ProfilePictures.fetch(ctx.owner, key)
+    {:ok, _} = Tasks.edit(ctx.owner, ctx.list, {:revoke, "bob"})
+    refute ProfilePictures.fetch(ctx.owner, key)
+    {:ok, replacement} = ProfilePictures.save(ctx.member, pixels)
+    refute ProfilePictures.fetch(ctx.member, key)
+    TasksPage.command(:logout, %{}, server)
+    TasksPage.command(:remove_picture, %{}, server)
+    assert ProfilePictures.fetch(ctx.member, replacement)
+    ProfilePictures.remove(ctx.member)
+    refute ProfilePictures.fetch(ctx.member, replacement)
+  end
+
+  test "pictures require a complete square of pixels", ctx do
+    for invalid <- [nil, "", "abc", String.duplicate("!", 49_152), String.duplicate("A", 49_156)] do
+      assert {:error, _} = KuToDo.ProfilePictures.save(ctx.member, invalid)
+    end
+  end
+
   test "invalid names and titles are rejected", ctx do
     for value <- [nil, " \t", String.duplicate("a", 201)] do
       assert {:error, _} = Tasks.create_list(ctx.owner, value)

@@ -77,12 +77,13 @@ defmodule KuToDo.Accounts do
 
   def current_user(id, token) when is_integer(id) and is_binary(token) do
     sql = """
-    SELECT u.username FROM users u JOIN sessions s ON s.user_id = u.id
+    SELECT u.username, COALESCE(p.key, '') FROM users u JOIN sessions s ON s.user_id = u.id
+    LEFT JOIN profile_pictures p ON p.user_id = u.id
     WHERE u.id = ? AND s.digest = ? AND s.expires_at > ?
     """
 
     case Repo.query!(sql, [id, digest(token), System.system_time(:second)]).rows do
-      [[username]] -> %{id: id, username: username}
+      [[username, picture]] -> %{id: id, username: username, picture: picture}
       [] -> nil
     end
   end

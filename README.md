@@ -14,7 +14,8 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 - Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
-- On a shared list, choose a member beside a task to assign it, or choose **Unassigned**. Owners and members can change assignments. Removing a member clears their assignments on that list.
+- Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
+- On a shared list, select the person icon beside the task star and choose a member. Select their photo or initial to reassign the task or choose **Unassign**. Owners and members can change assignments. Removing a member clears their assignments on that list.
 
 ## Docker
 

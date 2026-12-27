@@ -1,7 +1,9 @@
 defmodule KuToDoWeb.Endpoint do
   use Phoenix.Endpoint, otp_app: :kutodo
 
-  plug Plug.Static, at: "/", from: :kutodo, only: ~w(app.css favicon.svg)
+  alias KuToDo.{Accounts, ProfilePictures}
+
+  plug Plug.Static, at: "/", from: :kutodo, only: ~w(app.css favicon.svg profile.js)
 
   if code_reloading? do
     plug Phoenix.CodeReloader
@@ -18,9 +20,27 @@ defmodule KuToDoWeb.Endpoint do
     signing_salt: "kutodo-session",
     same_site: "Lax"
 
+  plug :profile_picture
   plug Hologram.Router
   plug :not_found
 
+  defp profile_picture(%{method: "GET", path_info: ["pictures", key]} = conn, opts) do
+    conn = fetch_session(conn)
+    id = Hologram.Runtime.Session.get_user_id(conn)
+
+    with %{id: viewer} <- Accounts.current_user(id, get_session(conn, :token)),
+         png when is_binary(png) <- ProfilePictures.fetch(viewer, key) do
+      conn
+      |> put_resp_header("x-content-type-options", "nosniff")
+      |> put_resp_content_type("image/png", nil)
+      |> send_resp(200, png)
+      |> halt()
+    else
+      _ -> conn |> not_found(opts) |> halt()
+    end
+  end
+
+  defp profile_picture(conn, _opts), do: conn
   defp no_store(conn, _opts), do: put_resp_header(conn, "cache-control", "no-store")
   defp not_found(conn, _opts), do: send_resp(conn, 404, "Not found")
 end

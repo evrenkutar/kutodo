@@ -1,12 +1,18 @@
 defmodule KuToDoWeb.TasksPage do
   use Hologram.Page
 
-  alias KuToDo.{Accounts, Tasks}
+  use Hologram.JS
+
+  alias KuToDo.{Accounts, ProfilePictures, Tasks}
+  alias KuToDoWeb.Avatar
 
   route "/"
   layout KuToDoWeb.Layout
 
+  @no_task %{id: 0, title: "", assignee: nil}
   state :username, :string, default: ""
+  state :picture, :string, default: ""
+  state :assigning, :map, default: @no_task
   state :registering, :boolean, default: false
   state :board, :map, default: %{}
   state :sidebar_open, :boolean, default: true
@@ -25,6 +31,7 @@ defmodule KuToDoWeb.TasksPage do
       user ->
         put_state(component,
           username: user.username,
+          picture: user.picture,
           board: Tasks.workspace(user.id, get_session(server, :selected))
         )
     end
@@ -47,7 +54,10 @@ defmodule KuToDoWeb.TasksPage do
       {/if}
       <img src="/favicon.svg" alt="" width="36" height="36" /> KuToDo
       {%if @username != ""}
-        <span class="account">{@username}</span>
+        <button class="account" aria-label="Edit profile picture" title={"Edit profile picture: " <> @username} aria-haspopup="dialog" $click="edit_profile">
+          <Avatar username={@username} picture={@picture} />
+          <span class="hidden truncate sm:inline">{@username}</span>
+        </button>
         <button class="link" $click={command: :logout}>Sign out</button>
       {/if}
     </header>
@@ -65,6 +75,43 @@ defmodule KuToDoWeb.TasksPage do
         <button class="link" $click="switch_mode">{if(@registering, do: "Back to sign in", else: "Create account")}</button>
       </main>
     {%else}
+      <dialog id="profile" $ref="profile" aria-labelledby="profile-heading">
+        <h2 id="profile-heading">Profile picture</h2>
+        <form method="post" $submit={command: :save_picture}>
+          <div class="preview">
+            <Avatar username={@username} picture={@picture} />
+            <canvas hidden width="96" height="96" aria-label="Picture preview"></canvas>
+          </div>
+          <strong class="text-center wrap-anywhere">{@username}</strong>
+          <label for="photo">Choose a picture</label>
+          <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="formats" />
+          <small id="formats">JPEG, PNG or WebP up to 10 MB. People on lists shared with you can see your picture.</small>
+          <input type="hidden" name="pixels" />
+          <p role="alert" hidden></p>
+          <button class="add disabled:opacity-50" type="submit" disabled>Save picture</button>
+        </form>
+        <div class="mt-2 flex justify-between">
+          <button class="link" $click="close_dialog">Cancel</button>
+          {%if @picture != ""}<button class="link text-red-700" $click={command: :remove_picture}>Remove picture</button>{/if}
+        </div>
+      </dialog>
+      {%if @board.active && @board.active.shared}
+        <dialog $ref="assignment" aria-labelledby="assign-heading" aria-describedby="assign-title">
+          <h2 id="assign-heading">Assign task</h2>
+          <p id="assign-title" class="mb-4 text-muted wrap-anywhere">{@assigning.title}</p>
+          {%for member <- @board.members}
+            <button class="choice" aria-pressed={if(@assigning.assignee == member, do: "true", else: "false")} $click={command: :assign, params: %{list_id: @board.active.id, id: @assigning.id, member: member}}>
+              <Avatar username={member} picture={Map.get(@board.pictures, member)} />
+              {member}
+              {%if @assigning.assignee == member}<span aria-hidden="true" class="ml-auto">✓</span>{/if}
+            </button>
+          {/for}
+          {%if @assigning.assignee}
+            <button class="choice text-muted" $click={command: :assign, params: %{list_id: @board.active.id, id: @assigning.id, member: ""}}>Unassign</button>
+          {/if}
+          <button class="link mt-3" $click="close_dialog">Cancel</button>
+        </dialog>
+      {/if}
       <div class="workspace">
         {%if @drawer_open}
           <button class="backdrop" tabindex="-1" aria-label="Dismiss lists" $click="close_drawer"></button>
@@ -179,12 +226,15 @@ defmodule KuToDoWeb.TasksPage do
                       <span>{task.title}</span>
                     </label>
                     {%if @board.active.shared}
-                      <select aria-label={"Assign " <> task.title} $change={command: :assign, params: %{list_id: @board.active.id, id: task.id}}>
-                        <option value="" selected={task.assignee == nil}>Unassigned</option>
-                        {%for member <- @board.members}
-                          <option value={member} selected={task.assignee == member}>{member}</option>
-                        {/for}
-                      </select>
+                      <button class="assignee" aria-label={"Assign " <> task.title} aria-haspopup="dialog" title={if(task.assignee, do: "Assigned to " <> task.assignee, else: "Assign task")} $click={:choose_assignee, task: task}>
+                        {%if task.assignee}
+                          <Avatar username={task.assignee} picture={Map.get(@board.pictures, task.assignee)} />
+                        {%else}
+                          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="10" cy="7" r="4" /><path d="M3 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M19 7v6m-3-3h6" />
+                          </svg>
+                        {/if}
+                      </button>
                     {/if}
                     <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={command: :star_task, params: %{list_id: @board.active.id, id: task.id}}>
                       {if(task.starred, do: "★", else: "☆")}
@@ -203,6 +253,26 @@ defmodule KuToDoWeb.TasksPage do
       </div>
     {/if}
     """
+  end
+
+  def action(:edit_profile, _, component) do
+    JS.element(:profile) |> JS.call(:showModal, [])
+    component
+  end
+
+  def action(:choose_assignee, %{task: task}, component) do
+    JS.element(:assignment) |> JS.call(:showModal, [])
+    put_state(component, assigning: task)
+  end
+
+  def action(:close_dialog, _, component) do
+    JS.exec("document.querySelector('dialog[open]')?.close()")
+    put_state(component, assigning: @no_task)
+  end
+
+  def action(:picture_saved, params, component) do
+    action(:close_dialog, %{}, component)
+    |> put_state(picture: params.picture, board: params.board)
   end
 
   def action(:toggle_sidebar, _, component),
@@ -234,8 +304,10 @@ defmodule KuToDoWeb.TasksPage do
   def action(:failed, params, component), do: put_state(component, error: params.message)
 
   def action(:display, params, component) do
-    put_state(component,
+    action(:close_dialog, %{}, component)
+    |> put_state(
       username: params.username,
+      picture: params.picture,
       board: params.board,
       registering: false,
       drawer_open: false,
@@ -277,13 +349,35 @@ defmodule KuToDoWeb.TasksPage do
     |> delete_session(:token)
     |> delete_session(:selected)
     |> delete_user_id()
-    |> put_action(:display, username: "", board: %{}, error: "", settings: "closed")
+    |> put_action(:display, username: "", picture: "", board: %{}, error: "", settings: "closed")
   end
 
   def command(name, params, server) do
     case current_user(server) do
       nil ->
         command(:logout, %{}, server)
+
+      user when name in [:save_picture, :remove_picture] ->
+        result =
+          case {name, params} do
+            {:save_picture, %{event: %{"pixels" => pixels}}} ->
+              ProfilePictures.save(user.id, pixels)
+
+            {:remove_picture, _} ->
+              ProfilePictures.remove(user.id)
+
+            _ ->
+              {:error, "Choose a valid profile picture."}
+          end
+
+        case result do
+          {:ok, picture} ->
+            board = Tasks.workspace(user.id, get_session(server, :selected))
+            put_action(server, :picture_saved, picture: picture, board: board)
+
+          {:error, message} ->
+            display(server, user, get_session(server, :selected), "closed", message)
+        end
 
       user ->
         settings = if name in [:share, :revoke, :rename, :icon], do: "open", else: "closed"
@@ -308,6 +402,7 @@ defmodule KuToDoWeb.TasksPage do
     |> put_session(:selected, board.active && board.active.id)
     |> put_action(:display,
       username: user.username,
+      picture: user.picture,
       board: board,
       error: error,
       settings: settings
@@ -322,7 +417,7 @@ defmodule KuToDoWeb.TasksPage do
   defp perform(user, :icon, %{list_id: list, icon: icon}),
     do: Tasks.edit(user, list, {:icon, icon})
 
-  defp perform(user, :assign, %{list_id: list, id: id, event: %{value: username}}),
+  defp perform(user, :assign, %{list_id: list, id: id, member: username}),
     do: Tasks.edit(user, list, {:assign, id, username})
 
   defp perform(user, :rename, %{list_id: list, event: %{"name" => name}}),

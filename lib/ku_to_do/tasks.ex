@@ -49,14 +49,17 @@ defmodule KuToDo.Tasks do
         # Only fetch data for a list from the authorized result, never the supplied ID directly.
         case Enum.find(lists, &(&1.id == selected)) || List.first(lists) do
           nil ->
-            {:ok, %{lists: [], active: nil, members: [], tasks: []}}
+            {:ok, %{lists: [], active: nil, members: [], pictures: %{}, tasks: []}}
 
           active ->
+            members = members(active.id)
+
             {:ok,
              %{
                lists: lists,
                active: active,
-               members: members(active.id),
+               members: Enum.map(members, &elem(&1, 0)),
+               pictures: Map.new(members),
                tasks: tasks(active.id, user_id)
              }}
         end
@@ -66,10 +69,14 @@ defmodule KuToDo.Tasks do
   end
 
   defp members(list_id) do
-    sql =
-      "SELECT username FROM users JOIN memberships m ON users.id = m.user_id WHERE m.list_id = ? ORDER BY username"
+    sql = """
+    SELECT u.username, COALESCE(p.key, '') FROM users u
+    JOIN memberships m ON u.id = m.user_id
+    LEFT JOIN profile_pictures p ON p.user_id = u.id
+    WHERE m.list_id = ? ORDER BY u.username
+    """
 
-    for [username] <- Repo.query!(sql, [list_id]).rows, do: username
+    for [username, picture] <- Repo.query!(sql, [list_id]).rows, do: {username, picture}
   end
 
   defp tasks(list_id, user_id) do

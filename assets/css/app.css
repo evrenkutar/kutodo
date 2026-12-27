@@ -24,7 +24,18 @@
 }
 
 @layer components {
-  .account { @apply ml-auto truncate text-sm font-medium tracking-normal text-muted; }
+  .account { @apply ml-auto flex min-w-10 items-center gap-2 p-1 text-sm font-medium tracking-normal text-muted hover:bg-white; }
+  .avatar { @apply grid size-8 shrink-0 place-items-center rounded-full bg-mint text-sm font-bold text-pine uppercase ring-1 ring-pine/15; }
+  dialog { @apply fixed inset-0 m-auto max-h-[85dvh] w-sm max-w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-ink shadow-xl backdrop:bg-ink/40; }
+  dialog h2 { @apply mt-0 mb-1; }
+  dialog form { @apply mt-4 flex-col; }
+  dialog small { @apply text-muted; }
+  dialog input[type=file] { @apply cursor-pointer truncate text-sm file:mr-2 file:font-semibold file:text-pine; }
+  .preview { @apply mx-auto size-24; }
+  .preview :is(.avatar, canvas) { @apply size-24 rounded-full text-3xl; }
+  .preview:has(canvas:not([hidden])) .avatar { @apply hidden; }
+  .choice { @apply flex min-h-12 w-full items-center gap-3 p-2 text-left font-medium wrap-anywhere hover:bg-paper; }
+  .choice[aria-pressed=true] { @apply bg-mint text-pine; }
   .link { @apply min-h-9 px-1 text-sm font-semibold tracking-normal whitespace-nowrap text-pine hover:underline; }
   .add { @apply bg-pine px-4 py-3 font-semibold whitespace-nowrap text-white hover:bg-emerald-800; }
   .auth { @apply mx-auto max-w-md sm:mt-12; }
@@ -70,11 +81,8 @@
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
   ul { @apply mt-5 divide-y divide-stone-200; }
-  li { @apply flex flex-wrap items-center gap-x-1 py-2; }
-  li select { @apply cursor-pointer truncate rounded-lg border border-stone-200 bg-white px-2 py-2 text-sm text-pine hover:border-pine sm:mr-2 sm:max-w-36; }
-  @media (width < 40rem) {
-    li select { @apply order-last ml-8 max-w-[calc(100%-2rem)]; flex-basis: calc(100% - 2rem); }
-  }
+  li { @apply flex items-center gap-x-1 py-2; }
+  .assignee { @apply grid size-10 shrink-0 place-items-center text-muted hover:bg-mint; }
   li label { @apply flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 wrap-anywhere; }
   input[type=checkbox] { @apply size-5 shrink-0 accent-pine; }
   input:checked + span { @apply text-muted line-through; }

@@ -13,6 +13,7 @@ defmodule KuToDoWeb.Layout do
         <title>KuToDo</title>
         <link rel="icon" href="/favicon.svg" />
         <link rel="stylesheet" href="/app.css" />
+        <script defer src="/profile.js"></script>
         <Runtime />
       </head>
       <body class="min-h-screen bg-paper font-sans text-ink antialiased">
