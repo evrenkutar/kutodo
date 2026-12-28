@@ -10,6 +10,7 @@
 }
 
 @layer base {
+  html:has(.workspace) { overscroll-behavior-y: none; }
   body {
     background-image: radial-gradient(#dde1d5 1px, transparent 1px);
     background-size: 20px 20px;

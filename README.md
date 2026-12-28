@@ -17,6 +17,8 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 4. To share the list, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see their changes. Select **Remove access** to revoke a membership.
 5. To permanently delete a list and its tasks for everyone, select **Remove list**, check the list name and select **Confirm removal**.
 
+On mobile, scroll to the top of the list and pull down until you see **Release to refresh**. Lift your finger to reload KuToDo, or slide back up to cancel.
+
 ## Organizing tasks
 
 - Select a task title to open its card. Enter a subtask and select **+ Add**. Check or reopen each subtask independently. To remove the task and its subtasks, select **Delete task** and confirm **Delete all**.

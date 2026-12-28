@@ -28,6 +28,8 @@ defmodule KuToDoWeb.TasksPage do
   state :notice, :string, default: ""
 
   def init(_params, component, server) do
+    component = put_action(component, :enable_refresh)
+
     case current_user(server) do
       nil ->
         component
@@ -43,6 +45,7 @@ defmodule KuToDoWeb.TasksPage do
 
   def template do
     ~HOLO"""
+    <div $ref="refresh_hint" aria-live="polite" class="pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-30 -translate-x-1/2 rounded-full bg-pine px-4 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-lg empty:hidden"></div>
     <header>
       {%if @username != ""}
         <button class="menu-toggle hidden md:grid" aria-controls="lists" aria-expanded={if(@sidebar_open, do: "true", else: "false")} aria-label="Toggle lists" title="Toggle lists" $click="toggle_sidebar">
@@ -376,6 +379,11 @@ defmodule KuToDoWeb.TasksPage do
   defp sections(tasks) do
     {done, open} = Enum.split_with(tasks, & &1.done)
     [{false, open}, {true, done}]
+  end
+
+  def action(:enable_refresh, _, component) do
+    KuToDoWeb.PullToRefresh.install()
+    component
   end
 
   def action(:toggle_completed, %{id: id}, component) do
