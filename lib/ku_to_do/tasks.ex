@@ -223,6 +223,19 @@ defmodule KuToDo.Tasks do
     end
   end
 
+  defp apply_change(list_id, :clear_completed, true, _) do
+    # Promote open steps so the parent deletion doesn't cascade to them.
+    sql = """
+    UPDATE tasks SET parent_id = NULL
+    WHERE list_id = ? AND done = 0 AND parent_id IN
+      (SELECT id FROM tasks WHERE list_id = ? AND done = 1)
+    """
+
+    Repo.query!(sql, [list_id, list_id])
+    Repo.query!("DELETE FROM tasks WHERE list_id = ? AND done = 1", [list_id])
+    {:ok, list_id}
+  end
+
   defp apply_change(list_id, :remove_list, true, _) do
     Repo.query!("DELETE FROM lists WHERE id = ?", [list_id])
     {:ok, nil}

@@ -207,7 +207,18 @@ defmodule KuToDoWeb.TasksPage do
                   {%for member <- @board.members}
                     <p class="member">{member} <button class="link" $click={command: :revoke, params: %{list_id: @board.active.id, member: member}}>Remove access</button></p>
                   {/for}
-                  <button class="link text-red-700" $click="ask_removal">Remove list</button>
+                  {%if @settings == "cleanup"}
+                    <p role="alert">Permanently delete all completed tasks and subtasks in <strong>“{@board.active.name}”</strong> for everyone? Open subtasks of deleted tasks will become top-level tasks.</p>
+                    <div class="flex flex-wrap justify-end gap-3">
+                      <button class="link" $click="cancel_removal">Cancel</button>
+                      <button class="danger" $click={command: :clear_completed, params: %{list_id: @board.active.id, confirmed: true}}>Delete completed items</button>
+                    </div>
+                  {%else}
+                    <div class="flex flex-wrap justify-between gap-3">
+                      <button class="link" $click="ask_cleanup">Clean up completed items</button>
+                      <button class="link text-red-700" $click="ask_removal">Remove list</button>
+                    </div>
+                  {/if}
                 {/if}
               </section>
             {/if}
@@ -397,6 +408,7 @@ defmodule KuToDoWeb.TasksPage do
     put_state(component, settings: settings, error: "")
   end
 
+  def action(:ask_cleanup, _, component), do: put_state(component, settings: "cleanup")
   def action(:ask_removal, _, component), do: put_state(component, settings: "confirm")
   def action(:cancel_removal, _, component), do: put_state(component, settings: "open")
 
@@ -552,8 +564,9 @@ defmodule KuToDoWeb.TasksPage do
   defp perform(user, :rename, %{list_id: list, event: %{"name" => name}}),
     do: Tasks.edit(user, list, {:rename, name})
 
-  defp perform(user, :remove_list, %{list_id: list, confirmed: true}),
-    do: Tasks.edit(user, list, :remove_list)
+  defp perform(user, op, %{list_id: list, confirmed: true})
+       when op in [:clear_completed, :remove_list],
+       do: Tasks.edit(user, list, op)
 
   defp perform(user, :add, %{list_id: list, event: %{"title" => title}}),
     do: Tasks.edit(user, list, {:add, title})

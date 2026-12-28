@@ -169,6 +169,35 @@ defmodule KuToDo.TasksTest do
     refute Tasks.workspace(member, list).active.starred
   end
 
+  test "only owners can clear completed items and open steps survive", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    {:ok, other} = Tasks.create_list(owner, "Other")
+    {:ok, _} = Tasks.edit(owner, other, {:add, "Keep"})
+    [keep] = Tasks.workspace(owner, other).tasks
+    {:ok, _} = Tasks.edit(owner, other, {:toggle, keep.id})
+
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Open"})
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Finished"})
+    [finished, open] = Tasks.workspace(owner, list).tasks
+    {:ok, _} = Tasks.edit(owner, list, {:add_subtask, finished.id, "Promote"})
+    {:ok, _} = Tasks.edit(owner, list, {:add_subtask, open.id, "Checked"})
+    {:ok, _} = Tasks.edit(owner, list, {:add_subtask, open.id, "Nested"})
+    [%{subtasks: [promote]}, %{subtasks: [nested, checked]}] = Tasks.workspace(owner, list).tasks
+    {:ok, _} = Tasks.edit(member, list, {:toggle, checked.id})
+    {:ok, _} = Tasks.edit(member, list, {:toggle, finished.id})
+
+    assert {:error, _} = Tasks.edit(member, list, :clear_completed)
+    assert {:ok, ^list} = Tasks.edit(owner, list, :clear_completed)
+
+    assert Tasks.workspace(member, list).tasks == [
+             Map.put(promote, :subtasks, []),
+             %{open | subtasks: [nested]}
+           ]
+
+    assert [%{done: true}] = Tasks.workspace(owner, other).tasks
+  end
+
   test "only owners set a list's shared icon", %{owner: owner, member: member, list: list} do
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
     assert {:error, _} = Tasks.edit(member, list, {:icon, "🏠"})

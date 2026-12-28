@@ -14,6 +14,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 - Select the branching **+** beside a task to add a subtask. Check or reopen each subtask independently. To delete a task with subtasks, confirm **Delete all**.
 - Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** under a task to do the same for its checklist. The open count refers to top-level tasks.
+- As the owner, select **List settings → Clean up completed items → Delete completed items** to permanently delete checked tasks and subtasks for everyone on that list. Open subtasks of deleted parents become top-level tasks.
 - Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
 - Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
