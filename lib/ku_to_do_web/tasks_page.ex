@@ -349,7 +349,7 @@ defmodule KuToDoWeb.TasksPage do
                 {%if tasks != [] and !(done and @hidden_done[0])}
                   <ul class="tasks">
                     {%for task <- tasks}
-                      <li class="task-row">
+                      <li class="task-row flex-wrap">
                         <input type="checkbox" aria-label={task.title} checked={task.done} $change={:queue, kind: "done", id: task.id, value: !task.done} />
                         <button class="task-title" aria-haspopup="dialog" $click={:open_task, card_id: task.id}>
                           <span>{task.title}</span>
@@ -363,6 +363,20 @@ defmodule KuToDoWeb.TasksPage do
                         <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={:queue, kind: "starred", id: task.id, value: !task.starred}>
                           {if(task.starred, do: "★", else: "☆")}
                         </button>
+                        {%if task.subtasks != []}
+                          <ul class="subtasks mt-0 min-w-0 basis-full pl-8" aria-label={"Subtasks of " <> task.title}>
+                            {%for [_, steps] <- task.subtasks}
+                              {%for step <- steps}
+                                <li>
+                                  <label>
+                                    <input type="checkbox" checked={step.done} $change={:queue, kind: "done", parent: task.id, id: step.id, value: !step.done} />
+                                    <span>{step.title}</span>
+                                  </label>
+                                </li>
+                              {/for}
+                            {/for}
+                          </ul>
+                        {/if}
                       </li>
                     {/for}
                   </ul>

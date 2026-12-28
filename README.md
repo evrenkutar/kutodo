@@ -29,7 +29,7 @@ On mobile, scroll to the top of the list and pull down until you see **Release t
 
 ## Organizing tasks
 
-- Select a task title to open its card. Enter a subtask and select **+ Add**. Check or reopen each subtask independently. To remove the task and its subtasks, select **Delete task** and confirm **Delete all**.
+- Select a task title to open its card. Enter a subtask and select **+ Add**. Check or reopen subtasks directly beneath their parent in the list or in the card. To remove the task and its subtasks, select **Delete task** and confirm **Delete all**.
 - Enter a note of up to 4,000 characters and select **Save note**. To remove it, clear the field and save again. Everyone on the list can read and edit the note.
 - Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** in the card to do the same for its checklist. The open count refers to top-level tasks.
 - As the owner, select **List settings → Clean up completed items → Delete completed items** to permanently delete checked tasks and subtasks for everyone on that list. Open subtasks of deleted parents become top-level tasks.
