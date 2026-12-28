@@ -7,7 +7,7 @@ defmodule KuToDoWeb.Endpoint do
     at: "/",
     from: :kutodo,
     only: ~w(
-      app.css favicon.svg profile.js import.js
+      app.css favicon.svg profile.js import.js storage.js worker.js
       manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png
     )
 
@@ -27,9 +27,37 @@ defmodule KuToDoWeb.Endpoint do
     max_age: Accounts.session_lifetime(),
     same_site: "Lax"
 
+  plug :sync
   plug :profile_picture
   plug Hologram.Router
   plug :not_found
+
+  # Only same-origin script can set the custom header. No CORS preflight is served.
+  defp sync(%{method: "POST", path_info: ["sync"]} = conn, _opts) do
+    conn = fetch_session(conn)
+    id = Hologram.Runtime.Session.get_user_id(conn)
+
+    with ["1"] <- get_req_header(conn, "x-kutodo-sync"),
+         ["application/json" <> _] <- get_req_header(conn, "content-type"),
+         %{"username" => name, "list" => list, "operations" => ops}
+         when is_integer(list) and list > 0 and list <= 9_007_199_254_740_991 and is_list(ops) and
+                length(ops) <= 50 <- conn.body_params,
+         true <- Enum.all?(ops, &is_map/1),
+         %{username: ^name} <- Accounts.current_user(id, get_session(conn, :token)) do
+      errors = KuToDo.Sync.push(id, list, ops)
+      board = KuToDoWeb.TasksPage.load_board(id, list)
+
+      conn
+      |> put_resp_content_type("application/json")
+      |> send_resp(200, Jason.encode!(%{board: board, errors: errors}))
+      |> halt()
+    else
+      user when is_nil(user) or is_map(user) -> conn |> send_resp(401, "Sign in again") |> halt()
+      _ -> conn |> send_resp(400, "Invalid sync request") |> halt()
+    end
+  end
+
+  defp sync(conn, _opts), do: conn
 
   defp profile_picture(%{method: "GET", path_info: ["pictures", key]} = conn, opts) do
     conn = fetch_session(conn)

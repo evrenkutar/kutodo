@@ -81,20 +81,26 @@ defmodule KuToDo.Tasks do
   end
 
   defp tasks(list_id, user_id, detail) do
-    all = if detail == :all, do: 1, else: 0
+    all = if detail in [:all, :sync], do: 1, else: 0
+    # Keep the creator's local IDs stable across acknowledgements and reloads.
+    alias_user = if detail == :sync, do: user_id
     task_id = if is_integer(detail), do: detail
 
     sql = """
-    SELECT t.parent_id, t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
+    SELECT COALESCE(parent.operation, t.parent_id), COALESCE(r.operation, t.id),
+           t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
            CASE WHEN ? OR t.id = ? THEN t.note END
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
+    LEFT JOIN sync_receipts r ON r.task_id = t.id AND r.user_id = ?
+    LEFT JOIN sync_receipts parent ON parent.task_id = t.parent_id AND parent.user_id = ?
     WHERE t.list_id = ? AND (? OR t.parent_id IS NULL OR t.parent_id = ?)
     ORDER BY starred DESC, t.id DESC
     """
 
-    rows = Repo.query!(sql, [all, task_id, user_id, list_id, all, task_id]).rows
+    rows =
+      Repo.query!(sql, [all, task_id, user_id, alias_user, alias_user, list_id, all, task_id]).rows
 
     groups =
       Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred, note] ->
@@ -222,6 +228,35 @@ defmodule KuToDo.Tasks do
       {:ok, list_id}
     else
       {:error, "Choose a list icon."}
+    end
+  end
+
+  defp apply_change(list_id, {:sync, operation}, owner, user) do
+    KuToDo.Sync.run(user, list_id, operation, &apply_change(list_id, &1, owner, user))
+  end
+
+  defp apply_change(list_id, {:done, id, value}, _, _) when is_boolean(value) do
+    case Repo.query!("UPDATE tasks SET done = ? WHERE list_id = ? AND id = ?", [
+           if(value, do: 1, else: 0),
+           list_id,
+           id
+         ]).num_rows do
+      1 -> {:ok, list_id}
+      _ -> @denied
+    end
+  end
+
+  defp apply_change(list_id, {:starred, id, value}, _, user) when is_boolean(value) do
+    sql =
+      "SELECT EXISTS(SELECT 1 FROM task_stars WHERE task_id = tasks.id AND user_id = ?) FROM tasks WHERE list_id = ? AND id = ?"
+
+    case Repo.query!(sql, [user, list_id, id]).rows do
+      [[current]] ->
+        if current == 1 != value, do: toggle_star(:task, id, user)
+        {:ok, list_id}
+
+      [] ->
+        @denied
     end
   end
 

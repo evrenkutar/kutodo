@@ -7,7 +7,15 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 1. Open [kutodo.app](https://kutodo.app/) in Safari and tap **Share**. Depending on your toolbar, open the page menu first.
 2. Tap **Add to Home Screen**. If it's missing, scroll down to **Edit Actions** and add it.
 3. Turn on **Open as Web App** if shown, then tap **Add**.
-4. Open **KuToDo** from your Home Screen and sign in if prompted. You need an internet connection to use your lists.
+4. Open **KuToDo** from your Home Screen and sign in online. Open each list you want to use offline.
+
+## Offline use and sync
+
+Use HTTPS or localhost for offline launch. After the first online visit, you can reopen KuToDo offline during your session and switch between previously opened lists. Add, check, assign, star or delete tasks, edit notes and manage subtasks without waiting for a server response. Go online to manage lists, sharing, imports, your profile or sign-in.
+
+While offline, check the number of pending edits above the list. Reconnect with KuToDo open, or reopen it online to sync. If your session expired, sign in with the same account. The server checks list access for every edit and recognizes retries. If a shared note changed elsewhere, copy your version from the sync warning before dismissing it.
+
+Use a trusted device. List snapshots, notes and pending edits are stored in the browser's localStorage. Shared data can be visible offline until the next access check. Wait for sync before signing out to clear cached lists. Clearing site data also deletes unsynced edits. If storage is blocked or full, keep the tab open and work online.
 
 ## Accounts and lists
 

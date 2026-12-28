@@ -1,0 +1,115 @@
+defmodule KuToDo.SyncTest do
+  use ExUnit.Case
+  alias KuToDo.{Accounts, Repo, Sync, Tasks}
+  alias KuToDoWeb.{Endpoint, LocalTasks, TasksPage}
+
+  setup do
+    :ok = Ecto.Adapters.SQL.Sandbox.checkout(Repo)
+    {:ok, user} = Accounts.register("owner", Base.encode64(:crypto.strong_rand_bytes(18)))
+    %{user: user, list: Tasks.workspace(user).active.id}
+  end
+
+  defp op(kind, id, value) do
+    %{"key" => Ecto.UUID.generate(), "kind" => kind, "id" => id, "value" => value}
+  end
+
+  test "recovering a lost response preserves dependent edits and never replays a toggle", ctx do
+    parent = op("add", nil, "Travel")
+    id = parent["key"]
+    step = op("step", id, "Ticket")
+
+    edits = [
+      parent,
+      step,
+      op("done", step["key"], true),
+      op("starred", id, true),
+      Map.put(op("note", id, "Bus"), "base", "")
+    ]
+
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+
+    assert [%{id: ^id, note: "Bus", starred: true, subtasks: [%{done: true}]}] =
+             Tasks.workspace(ctx.user, ctx.list, :sync).tasks
+
+    assert [] =
+             Sync.push(ctx.user, ctx.list, [
+               op("starred", id, false),
+               op("done", step["key"], false)
+             ])
+
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    assert [%{starred: false, subtasks: [%{done: false}]}] = Tasks.workspace(ctx.user).tasks
+    assert [] = Sync.push(ctx.user, ctx.list, [op("delete", id, [step["key"]])])
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    assert [] = Tasks.workspace(ctx.user).tasks
+  end
+
+  test "a conflicting note and a newly added step survive offline writes", ctx do
+    Tasks.edit(ctx.user, ctx.list, {:add, "Shared"})
+    [task] = Tasks.workspace(ctx.user).tasks
+    Tasks.edit(ctx.user, ctx.list, {:save_note, task.id, "Changed"})
+    Tasks.edit(ctx.user, ctx.list, {:add_subtask, task.id, "New"})
+
+    changes = [
+      Map.put(op("note", task.id, "My draft"), "base", ""),
+      op("delete", task.id, []),
+      op("done", task.id, true)
+    ]
+
+    assert [_, _] = Sync.push(ctx.user, ctx.list, changes)
+
+    assert [%{done: true, note: "Changed", subtasks: [%{title: "New"}]}] =
+             Tasks.workspace(ctx.user).tasks
+  end
+
+  test "a member cannot write after revocation or reference another creator's local id", ctx do
+    {:ok, member} = Accounts.register("member", Base.encode64(:crypto.strong_rand_bytes(18)))
+    Tasks.edit(ctx.user, ctx.list, {:share, "member"})
+    task = op("add", nil, "Private key")
+    assert [] = Sync.push(ctx.user, ctx.list, [task])
+    assert [_] = Sync.push(member, ctx.list, [op("done", task["key"], true)])
+    Tasks.edit(ctx.user, ctx.list, {:revoke, "member"})
+    assert [_] = Sync.push(member, ctx.list, [op("add", nil, "Stale")])
+    assert [%{done: false}] = Tasks.workspace(ctx.user).tasks
+  end
+
+  test "sync requires a live session, matching identity and custom request header", ctx do
+    token = Accounts.start_session(ctx.user)
+
+    call = fn username, headers ->
+      body =
+        Jason.encode!(%{
+          username: username,
+          list: ctx.list,
+          operations: [op("add", nil, "Saved")]
+        })
+
+      conn =
+        Plug.Test.conn(:post, "/sync", body)
+        |> Plug.Conn.put_req_header("content-type", "application/json")
+        |> Plug.Test.init_test_session(%{token: token, hologram_user_id: ctx.user})
+
+      conn = if headers, do: Plug.Conn.put_req_header(conn, "x-kutodo-sync", "1"), else: conn
+      Endpoint.call(conn, Endpoint.init([])).status
+    end
+
+    assert call.("owner", false) == 400
+    assert call.("other", true) == 401
+    assert call.("owner", true) == 200
+    Accounts.sign_out(token)
+    assert call.("owner", true) == 401
+    assert [%{title: "Saved"}] = Tasks.workspace(ctx.user).tasks
+  end
+
+  test "project a pending creation only once over a refreshed list", ctx do
+    task = op("add", nil, "Plan")
+    [] = Sync.push(ctx.user, ctx.list, [task])
+    board = TasksPage.load_board(ctx.user, ctx.list)
+    add = %{kind: "add", value: "Plan", key: task["key"]}
+    assert board == LocalTasks.replay(add, board)
+    done = LocalTasks.replay(%{kind: "done", id: task["key"], parent: nil, value: true}, board)
+    assert done.open_count == 0
+    assert LocalTasks.find(done.tasks, task["key"]).done
+  end
+end

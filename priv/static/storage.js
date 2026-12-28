@@ -1,0 +1,234 @@
+// Browser boundary for Hologram: synchronous durable writes, reconnect and delivery.
+// Keep confirmed snapshots separate from the outbox. A lost HTTP response must never
+// lose an edit, and a second tab must never overwrite another tab's pending writes.
+window.KuStore = (() => {
+  const prefix = 'kutodo:1:';
+  const identity = prefix + 'active';
+  const shell = !!document.querySelector('meta[name=kutodo-offline]');
+  const dispatch = (name, params) => Hologram.dispatchAction(name, 'page', params);
+  let username = '', expires = 0, selected, generation = 0;
+  let running = false, failed = false, limited = false, timer, lastStatus;
+  const key = () => Array.from(crypto.getRandomValues(new Uint8Array(18)),
+    n => n.toString(16).padStart(2, '0')).join('');
+  const scope = () => prefix + username + ':';
+  const boardKey = id => scope() + 'board:' + id;
+  const opKey = op => scope() + 'edit:' + op.key;
+  // Keep online delivery working in this tab if persistent storage is blocked.
+  const temporary = new Map();
+  const read = name => {
+    if (temporary.has(name)) return temporary.get(name);
+    try { return JSON.parse(localStorage.getItem(name)); } catch { return null; }
+  };
+  const write = (name, data) => {
+    try {
+      localStorage.setItem(name, JSON.stringify(data));
+      temporary.delete(name);
+      return true;
+    } catch {
+      limited = true;
+      return false;
+    }
+  };
+  const remember = (name, data) => {
+    if (!write(name, data)) temporary.set(name, data);
+  };
+  const remove = name => {
+    temporary.delete(name);
+    try { localStorage.removeItem(name); } catch { limited = true; }
+  };
+  function keys(start) {
+    const names = new Set(temporary.keys());
+    try { for (const k of Object.keys(localStorage)) names.add(k); } catch { limited = true; }
+    return [...names].filter(k => k.startsWith(start));
+  }
+  const edits = () => keys(scope() + 'edit:').map(read).filter(Boolean).sort((a,b) => a.order - b.order);
+  const issues = () => keys(scope() + 'issue:').map(read).filter(Boolean);
+  const valid = () => username && read(identity)?.username === username && Date.now() < expires * 1000;
+
+  function status() {
+    const offline = failed || !navigator.onLine || shell;
+    const pending = edits().length;
+    let text = offline ? 'Offline' : '';
+    if (pending) text = offline ? `Offline · ${pending} waiting to sync` : 'Syncing…';
+    if (limited) text += (text ? ' · ' : '') + 'Device storage limited. Keep this tab open until synced.';
+    const params = {offline, status: text, issues: issues()};
+    const next = JSON.stringify(params);
+    if (lastStatus !== next) dispatch('sync_status', params);
+    lastStatus = next;
+  }
+
+  function cache(board) {
+    const allowed = new Set(board.lists.map(l => boardKey(l.id)));
+    for (const k of keys(scope() + 'board:')) if (!allowed.has(k)) remove(k);
+    if (temporary.has(identity)) return;
+    const {lists, ...snapshot} = board;
+    if (!write(scope() + 'lists', lists)) remove(scope() + 'lists');
+    if (board.active && !write(boardKey(board.active.id), snapshot)) remove(boardKey(board.active.id));
+  }
+
+  function cached(id) {
+    const lists = read(scope() + 'lists');
+    const active = lists?.find(list => list.id === id);
+    const board = read(boardKey(id));
+    if (active && board?.active?.id === id) return {...board, lists, active};
+  }
+
+  function clearBoards(name) {
+    for (const k of keys(prefix + name + ':board:')) remove(k);
+    remove(prefix + name + ':lists');
+    remove(identity);
+  }
+
+  function show(board) {
+    const pending = edits().filter(op => op.list === board.active?.id);
+    dispatch('sync_board', {username, expires, board, pending});
+  }
+
+  function start(name, until, board) {
+    generation++;
+    lastStatus = null;
+    failed = false;
+    const saved = read(identity);
+    if (shell) {
+      if (saved && saved.expires * 1000 > Date.now()) {
+        username = saved.username;
+        expires = saved.expires;
+        select(saved.selected);
+      }
+      status();
+      if (navigator.onLine) refresh();
+      return;
+    }
+    if (!name) {
+      // An expired session can be renewed. Never discard a pending write.
+      if (username) keys(scope() + 'issue:').forEach(remove);
+      if (saved) clearBoards(saved.username);
+      username = '';
+      status();
+      return;
+    }
+    username = name;
+    expires = until;
+    selected = board.active?.id;
+    limited = false;
+    remember(identity, {username, expires, selected});
+    cache(board);
+    if (edits().length) {
+      show(board);
+      refresh();
+    }
+    status();
+  }
+
+  function select(id) {
+    const board = cached(id);
+    if (!valid() || !board) return false;
+    selected = id;
+    remember(identity, {username, expires, selected});
+    show(board);
+    return true;
+  }
+
+  function enqueue(name, op) {
+    if (!valid() || name !== username || op.list !== selected) return false;
+    op.order = Math.max(Date.now(), (edits().at(-1)?.order || 0) + 1);
+    if (!write(opKey(op), op)) {
+      if (!navigator.onLine || failed || shell) { status(); return false; }
+      temporary.set(opKey(op), op);
+    }
+    refresh();
+    return true;
+  }
+
+  async function deliver(list, operations, stamp) {
+    const response = await fetch('/sync', {
+      method: 'POST', headers: {'Content-Type': 'application/json', 'X-Kutodo-Sync': '1'},
+      body: JSON.stringify({username, list, operations}), signal: AbortSignal.timeout(15000)
+    });
+    if (stamp !== generation || !valid()) return;
+    if (response.status === 401) {
+      clearBoards(username);
+      location.reload();
+      return;
+    }
+    if (!response.ok) throw Error('Sync unavailable');
+    const {board, errors} = await response.json();
+    if (stamp !== generation || !valid()) return;
+    for (const {key, message} of errors) {
+      const op = operations.find(item => item.key === key);
+      const text = typeof op.value === 'string' ? op.value : '';
+      remember(scope() + 'issue:' + key, {message, text});
+    }
+    cache(board);
+    for (const op of operations) remove(opKey(op));
+    if (list === selected) {
+      selected = board.active?.id;
+      remember(identity, {username, expires, selected});
+      show(board);
+    }
+  }
+
+  async function refresh() {
+    clearTimeout(timer);
+    if (!navigator.onLine || running || (!valid() && !shell)) {
+      status();
+      return;
+    }
+    const stamp = generation;
+    running = true;
+    status();
+    try {
+      let list;
+      while (valid() && stamp === generation) {
+        const pending = edits();
+        if (!pending.length) break;
+        list = pending[0].list;
+        await deliver(list, pending.filter(op => op.list === list).slice(0, 50), stamp);
+      }
+      if (stamp === generation && valid() && selected && list !== selected) await deliver(selected, [], stamp);
+      if (stamp === generation) {
+        failed = false;
+        if (shell && !edits().length) {
+          // Probe the origin without the navigation fallback before leaving the shell.
+          const probe = await fetch('/', {method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(10000)});
+          if (!probe.ok) throw Error('Server unavailable');
+          if (stamp === generation && !edits().length) location.reload();
+        }
+      }
+    } catch {
+      if (stamp === generation) failed = true;
+    } finally {
+      running = false;
+      status();
+      if (failed || edits().length) timer = setTimeout(refresh, failed ? 5000 : 0);
+    }
+  }
+
+  addEventListener('online', refresh);
+  addEventListener('offline', status);
+  addEventListener('storage', event => {
+    if (!username) return;
+    if (event.key === identity && !valid()) location.reload();
+    if (event.key === boardKey(selected) && valid()) {
+      const board = cached(selected);
+      if (board) show(board);
+      else if (navigator.onLine) refresh();
+    }
+    if (event.key?.startsWith(scope() + 'edit:') || event.key?.startsWith(scope() + 'issue:')) status();
+  });
+  setInterval(() => {
+    if (username && expires * 1000 <= Date.now()) location.reload();
+    else if (username && !document.hidden && navigator.onLine) refresh();
+  }, 60000);
+  addEventListener('beforeunload', event => {
+    if (edits().some(op => temporary.has(opKey(op)))) event.preventDefault();
+  });
+  if ('serviceWorker' in navigator && !shell) addEventListener('load', () => {
+    const page = document.querySelector('script[src^="/hologram/page-"]');
+    const build = encodeURIComponent(page?.getAttribute('src') || 'dev');
+    navigator.serviceWorker.register('/worker.js?build=' + build).catch(() => {});
+  });
+  return {start, key, enqueue, select, refresh,
+    canSignOut: () => edits().length === 0 && (!issues().length || confirm('Discard unsynced copies and sign out?')),
+    dismiss: () => keys(scope() + 'issue:').forEach(remove)};
+})();

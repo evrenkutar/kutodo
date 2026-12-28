@@ -19,6 +19,7 @@ defmodule KuToDoWeb.Layout do
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="stylesheet" href="/app.css" />
+        <script src="/storage.js"></script>
         <script defer src="/profile.js"></script>
         <script defer src="/import.js"></script>
         <Runtime />
