@@ -10,7 +10,7 @@ services:
     environment:
       - SECRET_KEY_BASE
     ports:
-      - "127.0.0.1:${PORT:-4000}:4000"
+      - "${BIND_IP:-127.0.0.1}:${PORT:-4000}:4000"
     ulimits:
       nofile:
         soft: 65536

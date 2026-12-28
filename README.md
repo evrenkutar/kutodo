@@ -55,7 +55,13 @@ With Docker Engine and Compose installed, run from the project directory:
 docker compose up --build
 ```
 
-Open http://localhost:4000. Use `PORT=4100 docker compose up --build` to choose another host port. Compose binds to localhost. The SQLite database lives in the `tasks` volume at `/app/data/kutodo.db`. Migrations run at startup.
+Open http://localhost:4000. By default, Compose publishes KuToDo on `127.0.0.1:4000`. Set `BIND_IP` to an IP address on the host and `PORT` to the host port. You can override either value independently:
+
+```sh
+BIND_IP=192.168.1.50 PORT=4100 docker compose up --build
+```
+
+The SQLite database lives in the `tasks` volume at `/app/data/kutodo.db`. Migrations run at startup.
 
 To run directly with Docker:
 
