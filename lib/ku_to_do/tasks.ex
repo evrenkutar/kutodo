@@ -24,28 +24,7 @@ defmodule KuToDo.Tasks do
   def workspace(user_id, selected \\ nil, detail \\ :all) when is_integer(user_id) do
     {:ok, result} =
       Repo.transact(fn ->
-        sql = """
-        SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
-               EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
-        FROM lists l JOIN users u ON u.id = l.owner_id
-        LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?
-        WHERE l.owner_id = ? OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?)
-        ORDER BY starred DESC, l.id
-        """
-
-        lists =
-          for [id, name, icon, owner, owner_id, starred, shared] <-
-                Repo.query!(sql, [user_id, user_id, user_id]).rows do
-            %{
-              id: id,
-              name: name,
-              icon: icon,
-              owner: owner,
-              mine: user_id == owner_id,
-              shared: shared == 1,
-              starred: starred == 1
-            }
-          end
+        lists = visible_lists(user_id)
 
         # Only fetch data for a list from the authorized result, never the supplied ID directly.
         case Enum.find(lists, &(&1.id == selected)) || List.first(lists) do
@@ -67,6 +46,30 @@ defmodule KuToDo.Tasks do
       end)
 
     result
+  end
+
+  defp visible_lists(user_id) do
+    sql = """
+    SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
+           EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
+    FROM lists l JOIN users u ON u.id = l.owner_id
+    LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?1
+    LEFT JOIN list_positions p ON p.list_id = l.id AND p.user_id = ?1
+    WHERE l.owner_id = ?1 OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?1)
+    ORDER BY starred DESC, p.position NULLS LAST, l.id
+    """
+
+    for [id, name, icon, owner, owner_id, starred, shared] <- Repo.query!(sql, [user_id]).rows do
+      %{
+        id: id,
+        name: name,
+        icon: icon,
+        owner: owner,
+        mine: user_id == owner_id,
+        shared: shared == 1,
+        starred: starred == 1
+      }
+    end
   end
 
   @member_ids """
@@ -187,6 +190,23 @@ defmodule KuToDo.Tasks do
       end
     else
       {:error, "Use up to 4,000 characters for the note."}
+    end
+  end
+
+  defp apply_change(list, {:list_order, id, target, side}, user) do
+    case KuToDo.ListOrder.move(visible_lists(user), id, target, side) do
+      nil ->
+        {:error, "Lists changed or unavailable. Check your list order."}
+
+      ordered ->
+        sql = """
+        INSERT INTO list_positions (user_id, list_id, position)
+        SELECT ?, value, key FROM json_each(?) WHERE true
+        ON CONFLICT(user_id, list_id) DO UPDATE SET position = excluded.position
+        """
+
+        Repo.query!(sql, [user, Jason.encode!(Enum.map(ordered, & &1.id))])
+        {:ok, list}
     end
   end
 

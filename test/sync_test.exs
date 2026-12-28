@@ -13,6 +13,54 @@ defmodule KuToDo.SyncTest do
     %{"key" => Ecto.UUID.generate(), "kind" => kind, "id" => id, "value" => value}
   end
 
+  test "personal order survives replay, new lists and selection changes", %{user: user, list: a} do
+    {:ok, b} = Tasks.create_list(user, "B")
+    {:ok, c} = Tasks.create_list(user, "C")
+    board = TasksPage.load_board(user, b)
+    side = KuToDo.ListOrder.side(board.lists, c, a)
+    edit = %{kind: "list_order", id: c, value: [a, side]}
+    moved = LocalTasks.replay(edit, board)
+    assert Enum.map(moved.lists, & &1.id) == [c, a, b]
+    assert LocalTasks.replay(edit, moved) == moved
+    first = op("list_order", c, [a, side])
+    assert [] = Sync.push(user, b, [first])
+    assert TasksPage.load_board(user, b) == moved
+
+    assert [] = Sync.push(user, a, [op("list_order", c, [b, "after"]), first])
+    {:ok, d} = Tasks.create_list(user, "D")
+    assert Enum.map(Tasks.workspace(user).lists, & &1.id) == [a, b, c, d]
+  end
+
+  test "only accessible lists in the same star group move, independently per member", ctx do
+    {:ok, other} = Accounts.register("guest", Base.encode64(:crypto.strong_rand_bytes(18)))
+    {:ok, b} = Tasks.create_list(ctx.user, "B")
+    {:ok, c} = Tasks.create_list(ctx.user, "C")
+
+    for id <- [b, c] do
+      {:ok, ^id} = Tasks.edit(ctx.user, id, {:share, "guest"})
+      {:ok, ^id} = Tasks.edit(other, id, :star_list)
+    end
+
+    own = Tasks.workspace(other).lists |> List.last() |> Map.fetch!(:id)
+    move = op("list_order", c, [b, "before"])
+    assert [] = Sync.push(other, own, [move])
+    assert Enum.map(Tasks.workspace(other).lists, & &1.id) == [c, b, own]
+    assert Enum.map(Tasks.workspace(ctx.user).lists, & &1.id) == [ctx.list, b, c]
+    {:ok, ^b} = Tasks.edit(ctx.user, b, {:revoke, "guest"})
+
+    assert [_, _, _] =
+             Sync.push(other, own, [
+               op("list_order", c, [own, "before"]),
+               op("list_order", b, [c, "before"]),
+               op("list_order", c, [b, "after"])
+             ])
+
+    assert Repo.query!("SELECT list_id FROM list_positions WHERE user_id = ? AND list_id = ?", [
+             other,
+             b
+           ]).rows == []
+  end
+
   test "open and completed pages are independent and clamp when the last row moves" do
     sections = [[false, Enum.to_list(1..81)], [true, Enum.to_list(1..42)]]
     positions = %{false => 3, true => 2}

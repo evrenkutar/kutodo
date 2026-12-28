@@ -14,6 +14,8 @@ defmodule KuToDoWeb.TasksPage do
   state :board, :map, default: %{}
   state :sidebar_open, :boolean, default: true
   state :drawer_open, :boolean, default: false
+  state :drag_list, :integer, default: 0
+  state :drop_list, :integer, default: 0
   state :settings, :string, default: "closed"
   state :draft, :string, default: ""
   state :expires, :integer, default: 0
@@ -281,11 +283,30 @@ defmodule KuToDoWeb.TasksPage do
           </div>
           <nav aria-label="Lists">
             {%for list <- @board.lists}
-              <button aria-current={if(list.id == @board.active.id, do: "true", else: "false")} $click={:select_list, id: list.id}>
-                {%if list.icon != ""}<span aria-hidden="true">{list.icon}</span>{/if}
-                <span class="min-w-0 flex-1">{list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small></span>
-                {%if list.starred}<span class="favorite" aria-label="Starred">★</span>{/if}
-              </button>
+              <div class="list-row" data-list={list.id} draggable={if(length(@board.lists) > 1, do: "true", else: "false")}
+                data-drop={drop_marker(@board.lists, list, @drag_list, @drop_list)}
+                $data_transfer={effects_allowed: :move, drop_effect: :move}
+                $drag_start={:drag_list, id: list.id} $drag_end="cancel_drag"
+                $drag_enter={:over_list, id: list.id} $drag_leave={:leave_list, id: list.id}
+                $drop={:drop_list, id: list.id}>
+                <button aria-current={if(list.id == @board.active.id, do: "true", else: "false")} $click={:select_list, id: list.id}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  $key_down.alt+arrow_up.prevent_default={:shift_list, id: list.id, by: -1}
+                  $key_down.alt+arrow_down.prevent_default={:shift_list, id: list.id, by: 1}>
+                  {%if list.icon != ""}<span aria-hidden="true">{list.icon}</span>{/if}
+                  <span class="min-w-0 flex-1">{list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small></span>
+                  {%if list.starred}<span class="favorite" aria-label="Starred">★</span>{/if}
+                </button>
+                {%if length(@board.lists) > 1}
+                  <span class="list-grip" title="Drag to reorder within starred or other lists" aria-hidden="true"
+                    $pointer_down={:grip_start, id: list.id} $pointer_move.throttle(40)="grip_move"
+                    $pointer_up="grip_end" $pointer_cancel="grip_cancel">
+                    <svg class="pointer-events-none" width="16" height="20" viewBox="0 0 16 20" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                      <path d="M5 4h0m6 0h0M5 10h0m6 0h0M5 16h0m6 0h0" />
+                    </svg>
+                  </span>
+                {/if}
+              </div>
             {/for}
           </nav>
           <form class="new-list" $submit={:request, operation: :create_list}>
@@ -686,6 +707,49 @@ defmodule KuToDoWeb.TasksPage do
     end
   end
 
+  def action(:drag_list, %{id: id}, component),
+    do: put_state(component, drag_list: id, drop_list: 0)
+
+  def action(:cancel_drag, _, component), do: put_state(component, drag_list: 0, drop_list: 0)
+  def action(:over_list, %{id: id}, component), do: put_state(component, drop_list: id)
+
+  def action(:leave_list, %{id: id}, component) do
+    if component.state.drop_list == id, do: put_state(component, drop_list: 0), else: component
+  end
+
+  def action(:drop_list, %{id: target}, component) do
+    id = component.state.drag_list
+    component = action(:cancel_drag, %{}, component)
+    reorder(component, id, target)
+  end
+
+  # Touch pointers are captured by the grip. Hit-test the row under the finger
+  # instead of relying on a browser-specific long press to start a native drag.
+  def action(:grip_start, %{event: %{pointer_type: :touch}} = params, component),
+    do: action(:drag_list, params, component)
+
+  def action(:grip_move, %{event: %{pointer_type: :touch} = event}, component) do
+    if component.state.drag_list != 0,
+      do: put_state(component, drop_list: row_at(event)),
+      else: component
+  end
+
+  def action(:grip_end, %{event: %{pointer_type: :touch} = event}, component),
+    do: action(:drop_list, %{id: row_at(event)}, component)
+
+  def action(:grip_cancel, %{event: %{pointer_type: :touch}}, component),
+    do: action(:cancel_drag, %{}, component)
+
+  def action(name, _, component) when name in [:grip_start, :grip_move, :grip_end, :grip_cancel],
+    do: component
+
+  def action(:shift_list, %{id: id, by: by}, component) do
+    lists = component.state.board.lists
+    index = Enum.find_index(lists, &(&1.id == id)) + by
+    target = if index >= 0, do: Enum.at(lists, index)
+    if target, do: reorder(component, id, target.id), else: component
+  end
+
   def action(:select_list, %{id: id}, component) do
     if component.state.offline do
       if JS.call(:KuStore, :select, [id]) do
@@ -808,6 +872,36 @@ defmodule KuToDoWeb.TasksPage do
       notice: Map.get(params, :notice, ""),
       error: params.error
     )
+  end
+
+  defp row_at(event) do
+    point = JS.call(:document, :elementFromPoint, [event.client_x, event.client_y])
+    row = point && JS.call(point, :closest, ["[data-list]"])
+    if row, do: String.to_integer(JS.call(row, :getAttribute, ["data-list"])), else: 0
+  end
+
+  defp drop_marker(lists, list, source, target) do
+    cond do
+      list.id == source ->
+        "source"
+
+      list.id == target and Enum.any?(lists, &(&1.id == source and &1.starred == list.starred)) ->
+        KuToDo.ListOrder.side(lists, source, target)
+
+      true ->
+        ""
+    end
+  end
+
+  defp reorder(component, id, target) do
+    lists = component.state.board.lists
+    side = KuToDo.ListOrder.side(lists, id, target)
+
+    if KuToDo.ListOrder.move(lists, id, target, side) do
+      action(:queue, %{kind: "list_order", id: id, value: [target, side]}, component)
+    else
+      component
+    end
   end
 
   defp install_board(component, board) do

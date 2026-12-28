@@ -38,6 +38,10 @@ defmodule KuToDo.Sync do
 
   defp change(_, _, %{"kind" => "add", "value" => title}), do: {:ok, {:add, title}}
 
+  defp change(_, _, %{"kind" => "list_order", "id" => id, "value" => [target, side]})
+       when is_integer(id) and is_integer(target) and side in ["before", "after"],
+       do: {:ok, {:list_order, id, target, side}}
+
   defp change(user, list, %{"id" => ref, "kind" => kind, "value" => value} = op) do
     with {:ok, id} <- resolve(user, ref) do
       case kind do

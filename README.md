@@ -25,6 +25,8 @@ Use a trusted device. List snapshots, notes and pending edits are stored in the 
 4. To share the list, enter another registered username and select **Share**. Everyone on a shared list is an admin. Any admin can change settings, invite people, remove anyone else (including the creator), clean up tasks or delete the list. Select **Remove access** beside a name to revoke access. Select **Refresh** to see changes.
 5. To permanently delete a list and its tasks for everyone, select **Remove list**, check the list name and select **Confirm removal**.
 
+Drag a list onto another row to take its position. On touch screens, drag the six dots beside the list. With a keyboard, focus the list and press **Alt + Up** or **Alt + Down**. Sort starred lists at the top and other lists below them. Your order is personal and syncs when you reconnect.
+
 On mobile, scroll to the top of the list and pull down until you see **Release to refresh**. Lift your finger to reload KuToDo, or slide back up to cancel.
 
 ## Organizing tasks

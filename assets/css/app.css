@@ -85,9 +85,14 @@
     body:has(.backdrop) { overflow: hidden; }
     body:has(.backdrop) :is(header, main) { interactivity: inert; }
   }
-  nav { @apply flex flex-col gap-1; }
-  nav button { @apply flex items-center gap-2 px-3 py-2 text-left font-semibold wrap-anywhere hover:bg-paper; }
-  nav button[aria-current=true] { @apply bg-pine text-white; }
+  nav { @apply flex flex-col; }
+  .list-row { @apply relative flex items-stretch rounded-xl select-none hover:bg-paper; }
+  .list-row:has([aria-current=true]) { @apply bg-pine text-white; }
+  .list-row[data-drop=source] { @apply opacity-50; }
+  .list-row[data-drop=before] { @apply inset-shadow-[0_3px_0_var(--color-emerald-500)]; }
+  .list-row[data-drop=after] { @apply inset-shadow-[0_-3px_0_var(--color-emerald-500)]; }
+  .list-grip { @apply grid w-9 shrink-0 cursor-grab touch-none place-items-center opacity-60 hover:opacity-100 active:cursor-grabbing; }
+  nav button { @apply flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left font-semibold wrap-anywhere; }
   nav small { @apply block text-xs font-normal opacity-80; }
   .new-list { @apply flex-col border-t border-stone-200 pt-4; }
   .heading { @apply flex items-center gap-2; }

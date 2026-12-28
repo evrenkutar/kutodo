@@ -27,6 +27,11 @@ defmodule KuToDoWeb.LocalTasks do
   def children(task),
     do: Enum.flat_map(task.subtasks, fn [_, rows] -> Enum.map(rows, & &1.id) end)
 
+  def replay(%{kind: "list_order", id: id, value: [target, side]}, board) do
+    ordered = KuToDo.ListOrder.move(board.lists, id, target, side)
+    %{board | lists: ordered || board.lists}
+  end
+
   def replay(%{kind: "clone"}, board), do: board
 
   def replay(op, board) do

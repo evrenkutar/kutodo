@@ -80,7 +80,7 @@ window.KuStore = (() => {
   }
 
   function show(board, notice = null) {
-    const pending = edits().filter(op => op.list === board.active?.id);
+    const pending = edits().filter(op => op.kind === 'list_order' || op.list === board.active?.id);
     dispatch('sync_board', {username, expires, board, pending, notice});
   }
 
@@ -192,7 +192,10 @@ window.KuStore = (() => {
         const pending = edits();
         if (!pending.length) break;
         list = pending[0].list;
-        await deliver(list, pending.filter(op => op.list === list).slice(0, 50), stamp);
+        // Sidebar moves span lists. Batch only consecutive edits to preserve their order.
+        let end = 1;
+        while (end < 50 && pending[end]?.list === list) end++;
+        await deliver(list, pending.slice(0, end), stamp);
       }
       if (stamp === generation && valid() && selected && list !== selected) await deliver(selected, [], stamp);
       if (stamp === generation) {
