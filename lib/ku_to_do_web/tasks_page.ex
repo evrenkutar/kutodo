@@ -431,6 +431,9 @@ defmodule KuToDoWeb.TasksPage do
                         <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={:queue, kind: "starred", id: task.id, value: !task.starred}>
                           {if(task.starred, do: "★", else: "☆")}
                         </button>
+                        {%if task.note && task.note != ""}
+                          <span class="min-w-0 basis-full pr-3 pb-3 pl-8 text-sm whitespace-pre-wrap text-muted wrap-anywhere">{task.note}</span>
+                        {/if}
                         {%if task.subtasks != []}
                           <ul class="subtasks mt-0 min-w-0 basis-full pl-8" aria-label={"Subtasks of " <> task.title}>
                             {%for [_, steps] <- task.subtasks}

@@ -32,7 +32,7 @@ On mobile, scroll to the top of the list and pull down until you see **Release t
 ## Organizing tasks
 
 - Select a task title to open its card. Enter a subtask and select **+ Add**. Check or reopen subtasks directly beneath their parent in the list or in the card. To remove the task and its subtasks, select **Delete task** and confirm **Delete all**.
-- Enter a note of up to 4,000 characters and select **Save note**. Select **Edit** to change the saved text or **Delete** to remove it and open an empty field. Everyone on the list can read and edit the note.
+- Enter a note of up to 4,000 characters and select **Save note**. The saved note appears below the task title in the list. Open the task card and select **Edit** to change the note or **Delete** to remove it. Everyone on the list can read and edit the note.
 - In the task card, select **Move** or **Clone**, choose another list from the dropdown and confirm. Move removes the original from this list. Clone creates an independent copy. Both include the saved note, subtasks and completion states. Assignments carry over only for members of the destination list. If offline, check the destination after syncing.
 - Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** in the card to do the same for its checklist. The open count refers to top-level tasks.
 - For long lists, use **First**, **Previous**, **Next** and **Last** below each section to browse 40 tasks at a time, including offline.
