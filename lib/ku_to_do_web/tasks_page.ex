@@ -23,6 +23,7 @@ defmodule KuToDoWeb.TasksPage do
   state :step, :string, default: ""
   state :note, :string, default: ""
   state :note_base, :string, default: ""
+  state :editing_note, :boolean, default: false
   state :note_saved, :boolean, default: false
   state :removing, :boolean, default: false
   state :hidden_done, :map, default: %{}
@@ -197,16 +198,31 @@ defmodule KuToDoWeb.TasksPage do
                   {/for}
                 </div>
               </section>
-              <form class="gap-2" $submit={:queue, kind: "note", id: @board.detail.id}>
-                <label class="text-sm font-semibold" for="task-note">Note</label>
-                <textarea id="task-note" name="note" rows="3" maxlength="4000" placeholder="Add a note…" value={@note} $change="edit_note"></textarea>
-                <div class="flex items-center justify-between gap-2">
-                  <small aria-live="polite">
-                    {%if @note != @board.detail.note}Unsaved changes{%else}{%if @note_saved}{if(@offline, do: "Saved on this device", else: "Note saved")}{/if}{/if}
-                  </small>
-                  <button class="add py-2 text-sm disabled:cursor-default disabled:opacity-50" type="submit" disabled={@note == @board.detail.note}>Save note</button>
-                </div>
-              </form>
+              {%if @board.detail.note == "" or @editing_note}
+                <form class="gap-2" $submit={:queue, kind: "note", id: @board.detail.id}>
+                  <label class="text-sm font-semibold" for="task-note">Note</label>
+                  <textarea id="task-note" name="note" rows="3" maxlength="4000" placeholder="Add a note…" value={@note} $change="edit_note"></textarea>
+                  <div class="flex flex-wrap items-center justify-end gap-2">
+                    <small class="mr-auto" aria-live="polite">
+                      {%if @note != @board.detail.note}Unsaved changes{%else}{%if @note_saved}Note deleted{/if}{/if}
+                    </small>
+                    {%if @board.detail.note != ""}
+                      <button class="link" type="button" $click="cancel_note">Cancel</button>
+                    {/if}
+                    <button class="add py-2 text-sm disabled:cursor-default disabled:opacity-50" type="submit" disabled={@note == @board.detail.note}>Save note</button>
+                  </div>
+                </form>
+              {%else}
+                <section aria-label="Note">
+                  <div class="flex items-center gap-3">
+                    <h3 class="mr-auto text-sm font-semibold">Note</h3>
+                    <button class="link" aria-label="Edit note" $click="start_note_edit">Edit</button>
+                    <button class="link text-red-700" aria-label="Delete note" $click={:queue, kind: "note", id: @board.detail.id, value: ""}>Delete</button>
+                  </div>
+                  <p class="rounded-xl bg-paper p-3 whitespace-pre-wrap wrap-anywhere">{@board.detail.note}</p>
+                  {%if @note_saved}<small aria-live="polite">{if(@offline, do: "Saved on this device", else: "Note saved")}</small>{/if}
+                </section>
+              {/if}
               <div class="border-t border-stone-200 pt-3 text-sm">
                 {%if @removing}
                   <p>{if(@board.detail.subtasks == [], do: "Delete this task?", else: "Delete this task and all its subtasks?")}</p>
@@ -446,8 +462,16 @@ defmodule KuToDoWeb.TasksPage do
   def action(:edit_step, params, component),
     do: put_state(component, step: params.event.value, error: "")
 
+  def action(:start_note_edit, _, component),
+    do: put_state(component, editing_note: true, note_saved: false)
+
+  def action(:cancel_note, _, component) do
+    note = component.state.board.detail.note
+    put_state(component, editing_note: false, note: note, note_base: note)
+  end
+
   def action(:edit_note, params, component),
-    do: put_state(component, note: params.event.value, note_saved: false)
+    do: put_state(component, editing_note: true, note: params.event.value, note_saved: false)
 
   def action(:ask_delete, _, component), do: put_state(component, removing: true)
   def action(:cancel_delete, _, component), do: put_state(component, removing: false)
@@ -478,6 +502,7 @@ defmodule KuToDoWeb.TasksPage do
       step: "",
       note: task.note,
       note_base: task.note,
+      editing_note: false,
       note_saved: false,
       removing: false,
       error: "",
@@ -492,7 +517,7 @@ defmodule KuToDoWeb.TasksPage do
 
     value =
       case kind do
-        "note" -> params.event["note"]
+        "note" -> params[:value] || params.event["note"]
         "delete" when is_nil(parent) -> LocalTasks.children(board.detail)
         name when name in ["add", "step"] -> String.trim(params.event["title"])
         _ -> params.value
@@ -525,7 +550,12 @@ defmodule KuToDoWeb.TasksPage do
             put_state(updated, step: "")
 
           "note" ->
-            put_state(updated, note_saved: true, note: value, note_base: value)
+            put_state(updated,
+              editing_note: false,
+              note_saved: true,
+              note: value,
+              note_base: value
+            )
 
           _ ->
             updated
@@ -749,7 +779,8 @@ defmodule KuToDoWeb.TasksPage do
           put_state(component,
             board: %{board | detail: task},
             note: task.note,
-            note_base: task.note
+            note_base: task.note,
+            note_saved: state.note_saved and task.note == previous.note
           )
         else
           put_state(component, board: %{board | detail: task})
