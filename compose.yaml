@@ -20,3 +20,5 @@ services:
 
 volumes:
   tasks:
+    external: true
+    name: kutodo_tasks
