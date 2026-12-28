@@ -21,7 +21,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 ## Import Microsoft To Do lists
 
-Open **Lists → Import lists**. Select multiple Microsoft To Do JSON files, each with one entry in `lists` containing `displayName` and `tasks`. Review the list names and select **Import**. Choose up to 50 files (5 MB total, 2,000 items) per batch.
+Open **Lists → Import lists**. Select multiple Microsoft To Do JSON files, each with one entry in `lists` containing `displayName` and `tasks`. Review the list names and select **Import**. Choose up to 50 files (5 MB total) per batch.
 
 - Import into a new or matching private list. If only a shared list matches, you get a separate private list.
 - Import open and completed tasks with checklist steps nested under their parent. Each step has its own checked state. High-importance tasks get a personal star.

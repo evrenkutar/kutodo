@@ -51,6 +51,21 @@ defmodule KuToDo.MicrosoftToDoTest do
     assert {:ok, %{added: 0, done: 0, duplicates: 7}} = MicrosoftToDo.import_lists(user, json)
   end
 
+  test "import a large checklist batch without truncating tasks or steps", %{user: user} do
+    tasks =
+      for i <- 1..2_500 do
+        step = %{displayName: "Review", isChecked: true}
+        Map.put(task("Task #{i}"), :checklistItems, [step])
+      end
+
+    json = export([list("Backlog", tasks)])
+    assert {:ok, %{first: id, added: 5_000, done: 2_500}} = MicrosoftToDo.import_lists(user, json)
+
+    imported = Tasks.workspace(user, id).tasks
+    assert length(imported) == 2_500
+    assert Enum.all?(imported, &match?(%{subtasks: [%{title: "Review", done: true}]}, &1))
+  end
+
   test "deduplicate steps per parent and add new steps to existing tasks", %{user: user} do
     trip = fn title ->
       Map.put(task(title), :checklistItems, [

@@ -3,10 +3,10 @@ defmodule KuToDo.MicrosoftToDo do
   alias KuToDo.{Repo, Tasks}
 
   @invalid {:error, "Choose valid Microsoft To Do JSON files. No lists were imported."}
-  @limit {:error, "Import up to 50 lists and 2,000 items at a time."}
+  @limit {:error, "Choose up to 50 JSON files, 5 MB total."}
 
   def import_lists(user_id, json) when is_integer(user_id) and is_binary(json) do
-    with true <- byte_size(json) <= 1_000_000,
+    with true <- byte_size(json) <= 5_000_000,
          {:ok, %{"lists" => [_ | _] = lists}} <- Jason.decode(json),
          true <- length(lists) <= 50,
          {:ok, batch} <- prepare(lists) do
@@ -23,12 +23,7 @@ defmodule KuToDo.MicrosoftToDo do
 
   defp prepare(lists) do
     batch = Enum.map(lists, &prepare_list/1)
-
-    cond do
-      :invalid in batch -> @invalid
-      Enum.sum_by(batch, &length(&1.items)) > 2_000 -> @limit
-      true -> {:ok, batch}
-    end
+    if :invalid in batch, do: @invalid, else: {:ok, batch}
   end
 
   defp prepare_list(%{"displayName" => name, "tasks" => tasks}) when is_list(tasks) do

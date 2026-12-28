@@ -35,7 +35,7 @@ defmodule KuToDoWeb.TasksPage do
         put_state(component,
           username: user.username,
           picture: user.picture,
-          board: Tasks.workspace(user.id, get_session(server, :selected))
+          board: load_board(user.id, get_session(server, :selected))
         )
     end
   end
@@ -173,7 +173,7 @@ defmodule KuToDoWeb.TasksPage do
               {/if}
             </div>
             <div class="access">
-              <span role="status">{Enum.count(@board.tasks, fn task -> !task.done end)} open</span>
+              <span role="status">{@board.open_count} open</span>
               <span>{if(@board.active.mine, do: if(@board.active.shared, do: "Shared", else: "Private"), else: "Shared by " <> @board.active.owner)}</span>
               <button class="link" $click={command: :select, params: %{list_id: @board.active.id}}>Refresh</button>
             </div>
@@ -235,7 +235,7 @@ defmodule KuToDoWeb.TasksPage do
                 <p>Add a task above to get started.</p>
               </div>
             {%else}
-              {%for {done, tasks} <- sections(@board.tasks)}
+              {%for {done, tasks} <- @board.tasks}
                 {%if done and tasks != []}
                   <button class="completed" aria-expanded={if(@hidden_done[0], do: "false", else: "true")} $click={:toggle_completed, id: 0}>
                     <span aria-hidden="true">›</span> Completed ({length(tasks)})
@@ -292,7 +292,7 @@ defmodule KuToDoWeb.TasksPage do
                         {/if}
                         {%if task.subtasks != []}
                           <div class="subtasks">
-                            {%for {checked, steps} <- sections(task.subtasks)}
+                            {%for {checked, steps} <- task.subtasks}
                               {%if checked and steps != []}
                                 <button class="completed" aria-expanded={if(@hidden_done[task.id], do: "false", else: "true")} $click={:toggle_completed, id: task.id}>
                                   <span aria-hidden="true">›</span> Completed subtasks ({length(steps)})
@@ -329,8 +329,18 @@ defmodule KuToDoWeb.TasksPage do
     """
   end
 
+  # Group on the server: Hologram's client-side Enum.reject recurses per item.
+  defp load_board(user_id, list_id) do
+    board = Tasks.workspace(user_id, list_id)
+    tasks = for task <- board.tasks, do: %{task | subtasks: sections(task.subtasks)}
+    Map.merge(board, %{open_count: Enum.count(tasks, &(not &1.done)), tasks: sections(tasks)})
+  end
+
+  defp sections([]), do: []
+
   defp sections(tasks) do
-    [{false, Enum.reject(tasks, & &1.done)}, {true, Enum.filter(tasks, & &1.done)}]
+    {done, open} = Enum.split_with(tasks, & &1.done)
+    [{false, open}, {true, done}]
   end
 
   defp delete_event(%{id: id, subtasks: []}, list_id),
@@ -470,7 +480,7 @@ defmodule KuToDoWeb.TasksPage do
 
         case result do
           {:ok, picture} ->
-            board = Tasks.workspace(user.id, get_session(server, :selected))
+            board = load_board(user.id, get_session(server, :selected))
             put_action(server, :picture_saved, picture: picture, board: board)
 
           {:error, message} ->
@@ -500,7 +510,7 @@ defmodule KuToDoWeb.TasksPage do
     do: Accounts.current_user(server.user_id, get_session(server, :token))
 
   defp display(server, user, list_id, opts \\ []) do
-    board = Tasks.workspace(user.id, list_id)
+    board = load_board(user.id, list_id)
 
     server
     |> put_session(:selected, board.active && board.active.id)
