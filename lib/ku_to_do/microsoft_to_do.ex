@@ -5,12 +5,11 @@ defmodule KuToDo.MicrosoftToDo do
   @invalid {:error, "Choose valid Microsoft To Do JSON files. No lists were imported."}
   @limit {:error, "Import up to 50 lists and 2,000 items at a time."}
 
-  def import_lists(user_id, json, include_steps)
-      when is_integer(user_id) and is_binary(json) and is_boolean(include_steps) do
+  def import_lists(user_id, json) when is_integer(user_id) and is_binary(json) do
     with true <- byte_size(json) <= 1_000_000,
          {:ok, %{"lists" => [_ | _] = lists}} <- Jason.decode(json),
          true <- length(lists) <= 50,
-         {:ok, batch} <- prepare(lists, include_steps) do
+         {:ok, batch} <- prepare(lists) do
       # Serialize the name and title checks with inserts, even for simultaneous uploads.
       Repo.transact(fn -> save(user_id, batch) end, mode: :immediate)
     else
@@ -20,10 +19,10 @@ defmodule KuToDo.MicrosoftToDo do
     end
   end
 
-  def import_lists(_, _, _), do: @invalid
+  def import_lists(_, _), do: @invalid
 
-  defp prepare(lists, include_steps) do
-    batch = Enum.map(lists, &prepare_list(&1, include_steps))
+  defp prepare(lists) do
+    batch = Enum.map(lists, &prepare_list/1)
 
     cond do
       :invalid in batch -> @invalid
@@ -32,10 +31,9 @@ defmodule KuToDo.MicrosoftToDo do
     end
   end
 
-  defp prepare_list(%{"displayName" => name, "tasks" => tasks}, include_steps)
-       when is_list(tasks) do
+  defp prepare_list(%{"displayName" => name, "tasks" => tasks}) when is_list(tasks) do
     with {:ok, name} <- Tasks.list_name(name),
-         items = Enum.flat_map(tasks, &items(&1, include_steps)),
+         items = Enum.flat_map(tasks, &items/1),
          false <- :invalid in items do
       %{name: name, key: key(name), items: items}
     else
@@ -43,33 +41,33 @@ defmodule KuToDo.MicrosoftToDo do
     end
   end
 
-  defp prepare_list(_, _), do: :invalid
+  defp prepare_list(_), do: :invalid
 
-  defp items(%{"status" => status} = task, include_steps) when is_binary(status) do
-    steps = if include_steps, do: Map.get(task, "checklistItems", []), else: []
+  @completed ["completed", "done"]
+  @statuses @completed ++ ["notstarted", "inprogress", "waitingonothers", "deferred"]
 
-    case String.downcase(String.trim(status)) do
-      completed when completed in ["completed", "done"] ->
-        [:done]
+  defp items(%{"status" => status} = task) when is_binary(status) do
+    status = String.downcase(String.trim(status))
+    steps = Map.get(task, "checklistItems", [])
 
-      open
-      when open in ["notstarted", "inprogress", "waitingonothers", "deferred"] and
-             is_list(steps) ->
-        [item(task["title"], task["importance"] == "high") | Enum.map(steps, &step/1)]
-
-      _ ->
-        [:invalid]
+    if status in @statuses and is_list(steps) do
+      parent = item(task["title"], status in @completed, task["importance"] == "high")
+      [parent | Enum.map(steps, &step/1)]
+    else
+      [:invalid]
     end
   end
 
-  defp items(_, _), do: [:invalid]
-  defp step(%{"isChecked" => true}), do: :done
-  defp step(%{"isChecked" => false, "displayName" => title}), do: item(title, false)
+  defp items(_), do: [:invalid]
+
+  defp step(%{"isChecked" => checked, "displayName" => title}) when is_boolean(checked),
+    do: item(title, checked, false)
+
   defp step(_), do: :invalid
 
-  defp item(title, starred) do
+  defp item(title, done, starred) do
     case Tasks.task_title(title) do
-      {:ok, title} -> %{title: title, key: key(title), starred: starred}
+      {:ok, title} -> %{title: title, key: key(title), done: done, starred: starred}
       _ -> :invalid
     end
   end
@@ -99,14 +97,13 @@ defmodule KuToDo.MicrosoftToDo do
       case destination(user_id, list.name, matches) do
         {:ok, id} ->
           items = Enum.flat_map(groups[list.key], & &1.items)
-          {done, open} = Enum.split_with(items, &(&1 == :done))
-          added = insert_new(user_id, id, open)
+          {added, done} = insert_new(user_id, id, items)
 
           result = %{
             created: stats.created + if(matches == [], do: 1, else: 0),
             added: stats.added + added,
-            done: stats.done + length(done),
-            duplicates: stats.duplicates + length(open) - added,
+            done: stats.done + done,
+            duplicates: stats.duplicates + length(items) - added,
             first: stats.first || id
           }
 
@@ -125,25 +122,26 @@ defmodule KuToDo.MicrosoftToDo do
     {:error, "Multiple private lists match “#{name}”. Rename one and retry."}
   end
 
-  defp insert_new(user_id, list_id, open) do
+  defp insert_new(user_id, list_id, items) do
     rows = Repo.query!("SELECT title FROM tasks WHERE list_id = ?", [list_id]).rows
     existing = MapSet.new(rows, fn [title] -> key(title) end)
 
     new =
-      open
+      items
       |> Enum.uniq_by(& &1.key)
       |> Enum.reject(&MapSet.member?(existing, &1.key))
 
     # KuToDo displays newest IDs first. Keep the export's order within each star group.
     for item <- Enum.reverse(new) do
-      sql = "INSERT INTO tasks (list_id, title) VALUES (?, ?) RETURNING id"
-      [[id]] = Repo.query!(sql, [list_id, item.title]).rows
+      sql = "INSERT INTO tasks (list_id, title, done) VALUES (?, ?, ?) RETURNING id"
+      done = if item.done, do: 1, else: 0
+      [[id]] = Repo.query!(sql, [list_id, item.title, done]).rows
 
       if item.starred do
         Repo.query!("INSERT INTO task_stars (task_id, user_id) VALUES (?, ?)", [id, user_id])
       end
     end
 
-    length(new)
+    {length(new), Enum.count(new, & &1.done)}
   end
 end

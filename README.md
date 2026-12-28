@@ -22,7 +22,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 Open **Lists → Import lists**. Select multiple Microsoft To Do JSON files, each with one entry in `lists` containing `displayName` and `tasks`. Review the list names and select **Import**. Choose up to 50 files (5 MB total, 2,000 items) per batch.
 
 - Each list is private. A matching private list in your account receives only new items. If only a shared list matches, you get a separate private list.
-- Completed tasks and checked steps are skipped. Unchecked steps become separate tasks unless you clear the checkbox. High-importance tasks get a personal star. Only names, titles, completion and importance are used.
+- Import both open and completed tasks. Each checklist step becomes a separate task with its own checked or unchecked state, independent of the parent task. High-importance tasks get a personal star.
 - List names and task titles are compared without case or extra whitespace. Duplicates are skipped within each list, including tasks you already completed in KuToDo. You can import the same files again to pick up new items.
 
 ## Docker

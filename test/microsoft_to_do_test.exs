@@ -15,7 +15,7 @@ defmodule KuToDo.MicrosoftToDoTest do
   defp task(title), do: %{title: title, status: "notStarted"}
   defp export(lists), do: Jason.encode!(%{lists: lists})
 
-  test "only open tasks and unchecked steps of open tasks are imported", %{user: user} do
+  test "tasks and checklist steps each keep their own completion state", %{user: user} do
     steps = [%{displayName: "Boots", isChecked: false}, %{displayName: "Map", isChecked: true}]
 
     tasks = [
@@ -31,17 +31,20 @@ defmodule KuToDo.MicrosoftToDoTest do
 
     json = export([list("Trip", tasks)])
 
-    assert {:ok, %{first: id, added: 3, done: 3, duplicates: 0}} =
-             MicrosoftToDo.import_lists(user, json, true)
+    assert {:ok, %{first: id, added: 7, done: 3, duplicates: 0}} =
+             MicrosoftToDo.import_lists(user, json)
 
     assert [
              %{title: "Tickets", starred: true},
              %{title: "Pack", done: false},
-             %{title: "Boots", done: false}
+             %{title: "Boots", done: false},
+             %{title: "Map", done: true},
+             %{title: "Finished", done: true},
+             %{title: "Old", done: false},
+             %{title: "Closed", done: true}
            ] = Tasks.workspace(user, id).tasks
 
-    assert {:ok, %{added: 2}} =
-             MicrosoftToDo.import_lists(user, export([list("Work", tasks)]), false)
+    assert {:ok, %{added: 0, done: 0, duplicates: 7}} = MicrosoftToDo.import_lists(user, json)
   end
 
   test "duplicates are scoped to a list across files, repeated imports and existing completed tasks",
@@ -58,11 +61,8 @@ defmodule KuToDo.MicrosoftToDoTest do
         list("Office", [task("Bread")])
       ])
 
-    assert {:ok, %{created: 1, added: 3, duplicates: 3}} =
-             MicrosoftToDo.import_lists(user, json, true)
-
-    assert {:ok, %{created: 0, added: 0, duplicates: 6}} =
-             MicrosoftToDo.import_lists(user, json, true)
+    assert {:ok, %{created: 1, added: 3, duplicates: 3}} = MicrosoftToDo.import_lists(user, json)
+    assert {:ok, %{created: 0, added: 0, duplicates: 6}} = MicrosoftToDo.import_lists(user, json)
 
     assert [%{title: "Café"}, %{title: "Bread"}, %{title: "Buy milk", done: true}] =
              Tasks.workspace(user).tasks
@@ -83,7 +83,7 @@ defmodule KuToDo.MicrosoftToDoTest do
     assert [%{title: "Private"}] = Tasks.workspace(ctx.user).tasks
     assert Tasks.workspace(other).tasks == []
 
-    assert {:ok, %{created: 1, first: private}} = MicrosoftToDo.import_lists(other, json, true)
+    assert {:ok, %{created: 1, first: private}} = MicrosoftToDo.import_lists(other, json)
     refute Tasks.workspace(other, private).active.shared
     assert Tasks.workspace(other, shared).tasks == []
   end
@@ -96,15 +96,16 @@ defmodule KuToDo.MicrosoftToDoTest do
     for json <- [
           "not JSON",
           export([valid, list("Bad", [task("")])]),
+          export([valid, list("Bad", [%{title: "Missing status", status: "unknown"}])]),
           export(List.duplicate(valid, 51))
         ] do
-      assert {:error, _} = MicrosoftToDo.import_lists(user, json, true)
+      assert {:error, _} = MicrosoftToDo.import_lists(user, json)
     end
 
     {:ok, _} = Tasks.create_list(user, "MY TASKS")
 
     assert {:error, _} =
-             MicrosoftToDo.import_lists(user, export([valid, list("My tasks", [])]), true)
+             MicrosoftToDo.import_lists(user, export([valid, list("My tasks", [])]))
 
     assert length(Tasks.workspace(user).lists) == 2
   end

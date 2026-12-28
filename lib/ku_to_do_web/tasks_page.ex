@@ -75,16 +75,12 @@ defmodule KuToDoWeb.TasksPage do
     {%else}
       <dialog id="import-lists" $ref="import_lists" aria-labelledby="import-heading">
         <h2 id="import-heading">Import from Microsoft To Do</h2>
-        <p class="mt-2 text-sm text-muted">Import into private lists. If a private list has the same name, only new tasks will be added. Completed items and duplicates are skipped.</p>
+        <p class="mt-2 text-sm text-muted">Import open and completed tasks into private lists. Each checklist step becomes a separate task with its original checkmark. Duplicate titles in the same list are skipped.</p>
         <form method="post" $submit={command: :import_lists}>
           <label for="exports" class="font-semibold">Choose JSON files</label>
           <input id="exports" type="file" accept=".json,application/json" multiple required />
           <small>One list per file. Up to 50 files, 5 MB total.</small>
           <p aria-live="polite" class="max-h-28 overflow-y-auto text-sm wrap-anywhere"></p>
-          <label class="flex items-start gap-2 text-sm">
-            <input class="mt-1 accent-pine" type="checkbox" name="steps" checked />
-            Include unchecked steps as separate tasks
-          </label>
           <input type="hidden" name="export_data" />
           <p role="alert" class="wrap-anywhere" hidden></p>
           <button class="add disabled:opacity-50" type="submit" disabled>Import</button>
@@ -429,11 +425,11 @@ defmodule KuToDoWeb.TasksPage do
     )
   end
 
-  defp perform(user, :import_lists, %{event: %{"export_data" => json} = form}) do
-    with {:ok, stats} <- MicrosoftToDo.import_lists(user, json, form["steps"] == true) do
+  defp perform(user, :import_lists, %{event: %{"export_data" => json}}) do
+    with {:ok, stats} <- MicrosoftToDo.import_lists(user, json) do
       notice =
-        "New lists: #{stats.created}. Tasks added: #{stats.added}. " <>
-          "Skipped: #{stats.done} completed, #{stats.duplicates} duplicates."
+        "New lists: #{stats.created}. Tasks added: #{stats.added} (#{stats.done} completed). " <>
+          "Duplicates skipped: #{stats.duplicates}."
 
       {:ok, stats.first, notice}
     end
