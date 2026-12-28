@@ -1,5 +1,5 @@
 defmodule KuToDo.Tasks do
-  @moduledoc "Access to a list is limited to its owner and current members."
+  @moduledoc "Everyone with access to a list can administer it."
   alias KuToDo.{Accounts, Repo}
 
   @denied {:error, "List unavailable."}
@@ -72,9 +72,12 @@ defmodule KuToDo.Tasks do
   defp members(list_id) do
     sql = """
     SELECT u.username, COALESCE(p.key, '') FROM users u
-    JOIN memberships m ON u.id = m.user_id
+    JOIN (
+      SELECT owner_id AS user_id FROM lists WHERE id = ?1
+      UNION ALL SELECT user_id FROM memberships WHERE list_id = ?1
+    ) m ON u.id = m.user_id
     LEFT JOIN profile_pictures p ON p.user_id = u.id
-    WHERE m.list_id = ? ORDER BY u.username
+    ORDER BY u.username
     """
 
     for [username, picture] <- Repo.query!(sql, [list_id]).rows, do: {username, picture}
@@ -139,12 +142,12 @@ defmodule KuToDo.Tasks do
     Repo.transact(
       fn ->
         sql = """
-        SELECT owner_id FROM lists WHERE id = ? AND
-          (owner_id = ? OR EXISTS (SELECT 1 FROM memberships WHERE list_id = ? AND user_id = ?))
+        SELECT 1 FROM lists WHERE id = ?1 AND
+          (owner_id = ?2 OR EXISTS (SELECT 1 FROM memberships WHERE list_id = ?1 AND user_id = ?2))
         """
 
-        case Repo.query!(sql, [list_id, user_id, list_id, user_id]).rows do
-          [[owner]] -> apply_change(list_id, change, owner == user_id, user_id)
+        case Repo.query!(sql, [list_id, user_id]).rows do
+          [[1]] -> apply_change(list_id, change, user_id)
           [] -> @denied
         end
       end,
@@ -154,14 +157,14 @@ defmodule KuToDo.Tasks do
 
   def edit(_, _, _), do: @denied
 
-  defp apply_change(list_id, {:add, title}, _, _) do
+  defp apply_change(list_id, {:add, title}, _) do
     with {:ok, title} <- task_title(title) do
       Repo.query!("INSERT INTO tasks (list_id, title) VALUES (?, ?)", [list_id, title])
       {:ok, list_id}
     end
   end
 
-  defp apply_change(list_id, {:add_subtask, parent_id, title}, _, _) when is_integer(parent_id) do
+  defp apply_change(list_id, {:add_subtask, parent_id, title}, _) when is_integer(parent_id) do
     with {:ok, title} <- task_title(title) do
       sql = """
       INSERT INTO tasks (list_id, parent_id, title)
@@ -175,7 +178,7 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:save_note, id, note}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:save_note, id, note}, _) when is_integer(id) do
     if is_binary(note) and byte_size(note) <= 16_000 and String.valid?(note) and
          String.length(note) <= 4000 do
       sql = "UPDATE tasks SET note = ? WHERE list_id = ? AND id = ? AND parent_id IS NULL"
@@ -189,12 +192,12 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, :star_list, _, user_id) do
+  defp apply_change(list_id, :star_list, user_id) do
     toggle_star(:list, list_id, user_id)
     {:ok, list_id}
   end
 
-  defp apply_change(list_id, {:star_task, id}, _, user_id) when is_integer(id) do
+  defp apply_change(list_id, {:star_task, id}, user_id) when is_integer(id) do
     case Repo.query!("SELECT id FROM tasks WHERE list_id = ? AND id = ?", [list_id, id]).rows do
       [[^id]] ->
         toggle_star(:task, id, user_id)
@@ -205,15 +208,17 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:assign, id, ""}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:assign, id, ""}, _) when is_integer(id) do
     change_one("UPDATE tasks SET assignee_id = NULL WHERE list_id = ? AND id = ?", list_id, id)
   end
 
-  defp apply_change(list_id, {:assign, id, username}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:assign, id, username}, _) when is_integer(id) do
     sql = """
-    UPDATE tasks SET assignee_id = m.user_id
-    FROM memberships m JOIN users u ON u.id = m.user_id
-    WHERE tasks.list_id = m.list_id AND tasks.list_id = ? AND tasks.id = ? AND u.username = ?
+    UPDATE tasks SET assignee_id = u.id FROM users u
+    WHERE tasks.list_id = ?1 AND tasks.id = ?2 AND u.username = ?3 AND u.id IN (
+      SELECT owner_id FROM lists WHERE id = ?1
+      UNION ALL SELECT user_id FROM memberships WHERE list_id = ?1
+    )
     """
 
     case Repo.query!(sql, [list_id, id, Accounts.normalize(username)]).num_rows do
@@ -222,7 +227,7 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:icon, icon}, true, _) do
+  defp apply_change(list_id, {:icon, icon}, _) do
     if List.keymember?(@icons, icon, 0) do
       Repo.query!("UPDATE lists SET icon = ? WHERE id = ?", [icon, list_id])
       {:ok, list_id}
@@ -231,11 +236,11 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:sync, operation}, owner, user) do
-    KuToDo.Sync.run(user, list_id, operation, &apply_change(list_id, &1, owner, user))
+  defp apply_change(list_id, {:sync, operation}, user) do
+    KuToDo.Sync.run(user, list_id, operation, &apply_change(list_id, &1, user))
   end
 
-  defp apply_change(list_id, {:done, id, value}, _, _) when is_boolean(value) do
+  defp apply_change(list_id, {:done, id, value}, _) when is_boolean(value) do
     case Repo.query!("UPDATE tasks SET done = ? WHERE list_id = ? AND id = ?", [
            if(value, do: 1, else: 0),
            list_id,
@@ -246,7 +251,7 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:starred, id, value}, _, user) when is_boolean(value) do
+  defp apply_change(list_id, {:starred, id, value}, user) when is_boolean(value) do
     sql =
       "SELECT EXISTS(SELECT 1 FROM task_stars WHERE task_id = tasks.id AND user_id = ?) FROM tasks WHERE list_id = ? AND id = ?"
 
@@ -260,11 +265,11 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:toggle, id}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:toggle, id}, _) when is_integer(id) do
     change_one("UPDATE tasks SET done = NOT done WHERE list_id = ? AND id = ?", list_id, id)
   end
 
-  defp apply_change(list_id, {:delete, id}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:delete, id}, _) when is_integer(id) do
     # A collaborator may have added a subtask since the last refresh.
     sql = """
     DELETE FROM tasks WHERE list_id = ? AND id = ?
@@ -274,18 +279,18 @@ defmodule KuToDo.Tasks do
     change_one(sql, list_id, id)
   end
 
-  defp apply_change(list_id, {:delete_tree, id}, _, _) when is_integer(id) do
+  defp apply_change(list_id, {:delete_tree, id}, _) when is_integer(id) do
     change_one("DELETE FROM tasks WHERE list_id = ? AND id = ?", list_id, id)
   end
 
-  defp apply_change(list_id, {:rename, name}, true, _) do
+  defp apply_change(list_id, {:rename, name}, _) do
     with {:ok, name} <- list_name(name) do
       Repo.query!("UPDATE lists SET name = ? WHERE id = ?", [name, list_id])
       {:ok, list_id}
     end
   end
 
-  defp apply_change(list_id, :clear_completed, true, _) do
+  defp apply_change(list_id, :clear_completed, _) do
     # Promote open steps so the parent deletion doesn't cascade to them.
     sql = """
     UPDATE tasks SET parent_id = NULL
@@ -298,30 +303,49 @@ defmodule KuToDo.Tasks do
     {:ok, list_id}
   end
 
-  defp apply_change(list_id, :remove_list, true, _) do
+  defp apply_change(list_id, :remove_list, _) do
     Repo.query!("DELETE FROM lists WHERE id = ?", [list_id])
     {:ok, nil}
   end
 
-  defp apply_change(list_id, {:share, name}, true, user_id) do
-    sql =
-      "INSERT INTO memberships (list_id, user_id) SELECT ?, id FROM users WHERE username = ? AND id != ? ON CONFLICT DO NOTHING"
+  defp apply_change(list_id, {:share, name}, _) do
+    sql = """
+    INSERT INTO memberships (list_id, user_id)
+    SELECT ?1, id FROM users WHERE username = ?2 AND id != (SELECT owner_id FROM lists WHERE id = ?1)
+    ON CONFLICT DO NOTHING
+    """
 
-    case Repo.query!(sql, [list_id, Accounts.normalize(name), user_id]).num_rows do
+    case Repo.query!(sql, [list_id, Accounts.normalize(name)]).num_rows do
       1 -> {:ok, list_id}
       _ -> {:error, "Choose another registered user who doesn't already have access."}
     end
   end
 
-  defp apply_change(list_id, {:revoke, name}, true, _) do
-    change_one(
-      "DELETE FROM memberships WHERE list_id = ? AND user_id = (SELECT id FROM users WHERE username = ?)",
-      list_id,
-      Accounts.normalize(name)
-    )
+  defp apply_change(list_id, {:revoke, name}, user_id) do
+    sql = "SELECT id FROM users WHERE username = ? AND id != ?"
+
+    case Repo.query!(sql, [Accounts.normalize(name), user_id]).rows do
+      [[target]] ->
+        # If removing the original owner, swap storage roles first. Only the departing
+        # user's membership should fire the trigger that clears stars and assignments.
+        transfer = "UPDATE lists SET owner_id = ? WHERE id = ? AND owner_id = ?"
+
+        if Repo.query!(transfer, [user_id, list_id, target]).num_rows == 1 do
+          Repo.query!("UPDATE memberships SET user_id = ? WHERE list_id = ? AND user_id = ?", [
+            target,
+            list_id,
+            user_id
+          ])
+        end
+
+        change_one("DELETE FROM memberships WHERE list_id = ? AND user_id = ?", list_id, target)
+
+      [] ->
+        @denied
+    end
   end
 
-  defp apply_change(_, _, _, _), do: @denied
+  defp apply_change(_, _, _), do: @denied
 
   defp toggle_star(kind, id, user_id) when kind in [:list, :task] do
     delete = "DELETE FROM #{kind}_stars WHERE #{kind}_id = ? AND user_id = ?"

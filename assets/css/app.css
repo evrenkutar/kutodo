@@ -33,13 +33,15 @@
   from, to { pointer-events: none; }
 }
 @layer components {
+  .feedback { @apply pointer-events-none fixed top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-30 -translate-x-1/2 rounded-full bg-pine px-4 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-lg empty:hidden; }
   .account { @apply ml-auto flex min-w-10 items-center gap-2 p-1 text-sm font-medium tracking-normal text-muted hover:bg-white; }
   .avatar { @apply grid size-8 shrink-0 place-items-center rounded-full bg-mint text-sm font-bold text-pine uppercase ring-1 ring-pine/15; }
   dialog { @apply fixed inset-0 m-auto max-h-[85dvh] w-sm max-w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-ink shadow-xl backdrop:bg-ink/40; }
-  /* Guard the card again when its contents arrive and the dialog recenters. */
-  dialog[open] > *, .task-card[open][aria-busy=false]:not([data-opening]), .settings, .danger {
+  dialog[open] > *, .settings, .danger {
     animation: guard-opening 300ms;
   }
+  /* Dismissal must be available even on the first frame. */
+  .dismiss { pointer-events: auto; }
   dialog h2 { @apply mt-0 mb-1; }
   dialog form { @apply mt-4 flex-col; }
   dialog small { @apply text-muted; }
@@ -48,7 +50,7 @@
   .preview :is(.avatar, canvas) { @apply size-24 rounded-full text-3xl; }
   .preview:has(canvas:not([hidden])) .avatar { @apply hidden; }
   .task-card { @apply w-lg overscroll-contain p-0; }
-  .task-card[data-opening] .task-detail, .task-card:not([data-opening]) .task-loading { display: none; }
+  .task-card[aria-busy=false] .task-loading { display: none; }
   .task-card textarea { @apply resize-y; }
   .choice { @apply flex min-h-11 max-w-full items-center gap-2 rounded-full bg-paper py-1 pr-3 pl-1.5 text-left text-sm font-medium wrap-anywhere hover:bg-mint; }
   .choice[aria-pressed=true] { @apply bg-mint text-pine; }

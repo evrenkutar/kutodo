@@ -1,6 +1,21 @@
 defmodule KuToDoWeb.LocalTasks do
   @moduledoc "Project queued task changes onto a confirmed board, including after a reload."
 
+  # Render a bounded window per section. Tuple indexing avoids recursive list
+  # traversal on the client, even when jumping straight to the last page.
+  @page_size 40
+  def pages(sections, positions) do
+    Enum.map(sections, fn [done, rows] ->
+      total = length(rows)
+      last = max(1, div(total + @page_size - 1, @page_size))
+      page = min(last, max(1, Map.get(positions, done, 1)))
+      offset = (page - 1) * @page_size
+      items = List.to_tuple(rows)
+      indices = :lists.seq(offset, min(offset + @page_size, total) - 1)
+      [done, Enum.map(indices, &elem(items, &1)), total, page, last]
+    end)
+  end
+
   # Use Hologram's iterative :lists ports for long lists. Enum.find's recursive
   # client implementation overflows the browser stack on large imports.
   def find(sections, id) do

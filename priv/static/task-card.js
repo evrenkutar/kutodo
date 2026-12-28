@@ -1,48 +1,27 @@
-// A task can be tapped before Hologram mounts. Its initial DOM patch removes
-// the native dialog's open attribute, so resume an undismissed tap after mount.
+// Only bridge taps made before Hologram binds the task buttons.
 window.KuTaskCard = (() => {
-  let mounted = false, resume;
+  let pending;
 
-  document.addEventListener('click', event => {
-    const button = event.target.closest('.task-title[data-task-id]');
+  function preview(event) {
+    const button = event.target.closest('.task-title');
     if (!button || event.defaultPrevented) return;
-
     const dialog = document.querySelector('.task-card');
     if (!dialog || dialog.open) return;
-    const id = button.dataset.taskId;
-    const title = button.firstElementChild.textContent;
 
-    function show() {
-      dialog.dataset.opening = id;
-      dialog.querySelector('#task-heading').textContent = title;
-      if (!dialog.open) dialog.showModal();
-      dialog.scrollTop = 0;
+    pending = button;
+    dialog.querySelector('#task-heading').textContent = button.firstElementChild.textContent;
+    dialog.showModal();
+    dialog.addEventListener('close', () => {
+      if (pending === button) pending = null;
+    }, {once: true});
+  }
 
-      if (mounted) {
-        // Paint the title before Hologram renders a potentially large board.
-        requestAnimationFrame(() => setTimeout(() => {
-          if (!dialog.open || dialog.dataset.opening !== id) return;
-          // Imported IDs are integers, locally created keys are 36 hex digits.
-          const card_id = id.length === 36 ? id : Number(id);
-          Hologram.dispatchAction('open_task', 'page', {card_id});
-        }, 0));
-      }
-    }
-
-    show();
-    if (!mounted) {
-      resume = show;
-      dialog.addEventListener('close', () => {
-        if (resume === show) resume = null;
-      }, {once: true});
-    }
-  });
-
+  document.addEventListener('click', preview);
   return {
     mount() {
-      mounted = true;
-      resume?.();
-      resume = null;
+      document.removeEventListener('click', preview);
+      pending?.click();
+      pending = null;
     }
   };
 })();

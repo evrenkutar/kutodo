@@ -13,6 +13,19 @@ defmodule KuToDo.SyncTest do
     %{"key" => Ecto.UUID.generate(), "kind" => kind, "id" => id, "value" => value}
   end
 
+  test "open and completed pages are independent and clamp when the last row moves" do
+    sections = [[false, Enum.to_list(1..81)], [true, Enum.to_list(1..42)]]
+    positions = %{false => 3, true => 2}
+
+    assert [[false, [81], 81, 3, 3], [true, [41, 42], 42, 2, 2]] =
+             LocalTasks.pages(sections, positions)
+
+    assert [[false, page, 80, 2, 2], [true, [], 0, 1, 1]] =
+             LocalTasks.pages([[false, Enum.to_list(1..80)], [true, []]], positions)
+
+    assert page == Enum.to_list(41..80)
+  end
+
   test "recovering a lost response preserves dependent edits and never replays a toggle", ctx do
     parent = op("add", nil, "Travel")
     id = parent["key"]

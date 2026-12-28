@@ -34,14 +34,14 @@ defmodule KuToDo.ProfilePictures do
   def fetch(viewer_id, key) do
     sql = """
     SELECT p.png FROM profile_pictures p WHERE p.key = ? AND
-      (p.user_id = ? OR EXISTS (
-        SELECT 1 FROM memberships m JOIN lists l ON l.id = m.list_id
-        WHERE m.user_id = p.user_id AND (l.owner_id = ? OR l.id IN
-          (SELECT list_id FROM memberships WHERE user_id = ?))
+      (p.user_id = ?2 OR EXISTS (
+        SELECT 1 FROM lists l
+        WHERE (l.owner_id = p.user_id OR l.id IN (SELECT list_id FROM memberships WHERE user_id = p.user_id))
+          AND (l.owner_id = ?2 OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?2))
       ))
     """
 
-    case Repo.query!(sql, [key, viewer_id, viewer_id, viewer_id]).rows do
+    case Repo.query!(sql, [key, viewer_id]).rows do
       [[png]] -> png
       [] -> nil
     end

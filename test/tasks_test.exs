@@ -69,13 +69,13 @@ defmodule KuToDo.TasksTest do
     end
   end
 
-  test "members can edit only the shared list, and only its owner controls membership", ctx do
+  test "members can administer only the shared list and cannot add an existing admin", ctx do
     {:ok, shared} = Tasks.create_list(ctx.owner, "Trip")
     {:ok, _} = Tasks.edit(ctx.owner, ctx.list, {:add, "Private"})
     [private] = Tasks.workspace(ctx.owner).tasks
     assert {:error, _} = Tasks.edit(ctx.owner, shared, {:share, "alice"})
     assert {:ok, _} = Tasks.edit(ctx.owner, shared, {:share, "Bob"})
-    assert Tasks.workspace(ctx.owner, shared).members == ["bob"]
+    assert Tasks.workspace(ctx.owner, shared).members == ["alice", "bob"]
     assert Tasks.workspace(ctx.member, shared).active.shared
     assert {:error, _} = Tasks.edit(ctx.member, shared, {:share, "alice"})
     assert {:error, _} = Tasks.edit(ctx.member, shared, {:revoke, "bob"})
@@ -91,6 +91,31 @@ defmodule KuToDo.TasksTest do
     assert {:error, _} = Tasks.edit(ctx.member, shared, {:delete, task.id})
     assert {:ok, _} = Tasks.edit(ctx.owner, shared, {:delete, task.id})
     assert Tasks.workspace(ctx.owner, shared).tasks == []
+  end
+
+  test "a member can invite others and revoke the creator without losing activity", ctx do
+    %{owner: alice, member: bob, list: list} = ctx
+    {:ok, carol} = Accounts.register("carol", ctx.password)
+    {:ok, _} = Tasks.edit(alice, list, {:share, "bob"})
+    {:ok, _} = Tasks.edit(bob, list, {:share, "carol"})
+    {:ok, _} = Tasks.edit(alice, list, {:add, "Pack"})
+    [%{id: task}] = Tasks.workspace(bob, list).tasks
+    {:ok, _} = Tasks.edit(carol, list, {:assign, task, "alice"})
+    {:ok, _} = Tasks.edit(bob, list, :star_list)
+    {:ok, _} = Tasks.edit(alice, list, :star_list)
+    {:ok, _} = Tasks.edit(bob, list, {:star_task, task})
+    {:ok, _} = Tasks.edit(bob, list, {:revoke, "alice"})
+    assert {:error, _} = Tasks.edit(alice, list, :remove_list)
+    refute Enum.any?(Tasks.workspace(alice).lists, &(&1.id == list))
+    assert Tasks.workspace(carol, list).members == ["bob", "carol"]
+
+    assert %{active: %{starred: true}, tasks: [%{starred: true, assignee: nil}]} =
+             Tasks.workspace(bob, list)
+
+    {:ok, _} = Tasks.edit(carol, list, {:share, "alice"})
+    refute Tasks.workspace(alice, list).active.starred
+    {:ok, _} = Tasks.edit(carol, list, {:revoke, "alice"})
+    assert {:error, _} = Tasks.edit(alice, list, {:share, "alice"})
   end
 
   test "task notes are shared with current list members and can be cleared", ctx do
@@ -136,19 +161,17 @@ defmodule KuToDo.TasksTest do
     assert Repo.query!("SELECT id FROM tasks WHERE list_id = ?", [list]).rows == []
   end
 
-  test "only the owner can rename or remove a shared list", ctx do
+  test "members can rename and remove a shared list", ctx do
     %{owner: owner, member: member, list: list} = ctx
     assert {:ok, ^list} = Tasks.edit(owner, list, {:add, "Pack"})
     assert {:ok, ^list} = Tasks.edit(owner, list, {:share, "bob"})
-    assert {:error, _} = Tasks.edit(member, list, {:rename, "Trip"})
-    assert {:error, _} = Tasks.edit(member, list, :remove_list)
-    assert {:error, _} = Tasks.edit(owner, list, {:rename, "  "})
-    assert {:ok, ^list} = Tasks.edit(owner, list, {:rename, " Trip "})
+    assert {:error, _} = Tasks.edit(member, list, {:rename, "  "})
+    assert {:ok, ^list} = Tasks.edit(member, list, {:rename, " Trip "})
     shared = Tasks.workspace(member, list)
     assert shared.active.name == "Trip"
     assert [%{title: "Pack"}] = shared.tasks
 
-    assert {:ok, nil} = Tasks.edit(owner, list, :remove_list)
+    assert {:ok, nil} = Tasks.edit(member, list, :remove_list)
     assert Tasks.workspace(member, list).active.id != list
     assert Repo.query!("SELECT id FROM tasks WHERE list_id = ?", [list]).rows == []
     assert Repo.query!("SELECT user_id FROM memberships WHERE list_id = ?", [list]).rows == []
@@ -188,7 +211,7 @@ defmodule KuToDo.TasksTest do
     refute Tasks.workspace(member, list).active.starred
   end
 
-  test "only owners can clear completed items and open steps survive", ctx do
+  test "members can clear completed items and open steps survive", ctx do
     %{owner: owner, member: member, list: list} = ctx
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
     {:ok, other} = Tasks.create_list(owner, "Other")
@@ -206,8 +229,8 @@ defmodule KuToDo.TasksTest do
     {:ok, _} = Tasks.edit(member, list, {:toggle, checked.id})
     {:ok, _} = Tasks.edit(member, list, {:toggle, finished.id})
 
-    assert {:error, _} = Tasks.edit(member, list, :clear_completed)
-    assert {:ok, ^list} = Tasks.edit(owner, list, :clear_completed)
+    assert {:error, _} = Tasks.edit(member, other, :clear_completed)
+    assert {:ok, ^list} = Tasks.edit(member, list, :clear_completed)
 
     assert Tasks.workspace(member, list).tasks == [
              Map.put(promote, :subtasks, []),
@@ -217,12 +240,11 @@ defmodule KuToDo.TasksTest do
     assert [%{done: true}] = Tasks.workspace(owner, other).tasks
   end
 
-  test "only owners set a list's shared icon", %{owner: owner, member: member, list: list} do
+  test "members can set a list's shared icon", %{owner: owner, member: member, list: list} do
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
-    assert {:error, _} = Tasks.edit(member, list, {:icon, "🏠"})
     assert {:error, _} = Tasks.edit(owner, list, {:icon, "not an icon"})
-    assert {:ok, ^list} = Tasks.edit(owner, list, {:icon, "🏠"})
-    assert Tasks.workspace(member, list).active.icon == "🏠"
+    assert {:ok, ^list} = Tasks.edit(member, list, {:icon, "🏠"})
+    assert Tasks.workspace(owner, list).active.icon == "🏠"
     assert {:ok, ^list} = Tasks.edit(owner, list, {:icon, ""})
     assert Tasks.workspace(member, list).active.icon == ""
   end
@@ -251,7 +273,7 @@ defmodule KuToDo.TasksTest do
     {:ok, _} = Tasks.edit(owner, list, {:revoke, "bob"})
     assert {:error, _} = Tasks.edit(owner, list, {:assign, task, "bob"})
     assert {:error, _} = Tasks.edit(member, list, :star_list)
-    assert Tasks.workspace(carol, list).members == ["carol"]
+    assert Tasks.workspace(carol, list).members == ["alice", "carol"]
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
 
     assert %{active: %{starred: false}, tasks: [%{assignee: nil, starred: false}]} =
@@ -273,8 +295,11 @@ defmodule KuToDo.TasksTest do
     {:ok, _} = Tasks.edit(ctx.owner, ctx.list, {:share, "bob"})
     assert %{"bob" => ^key} = Tasks.workspace(ctx.owner).pictures
     assert ProfilePictures.fetch(ctx.owner, key)
+    {:ok, owner_key} = ProfilePictures.save(ctx.owner, pixels)
+    assert ProfilePictures.fetch(ctx.member, owner_key)
     {:ok, _} = Tasks.edit(ctx.owner, ctx.list, {:revoke, "bob"})
     refute ProfilePictures.fetch(ctx.owner, key)
+    refute ProfilePictures.fetch(ctx.member, owner_key)
     {:ok, replacement} = ProfilePictures.save(ctx.member, pixels)
     refute ProfilePictures.fetch(ctx.member, key)
     TasksPage.command(:logout, %{}, server)
