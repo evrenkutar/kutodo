@@ -4,7 +4,7 @@ defmodule KuToDoWeb.TasksPage do
   use Hologram.JS
 
   alias KuToDo.{Accounts, MicrosoftToDo, ProfilePictures, Tasks}
-  alias KuToDoWeb.Avatar
+  alias KuToDoWeb.{Avatar, InstallGuide}
 
   route "/"
   layout KuToDoWeb.Layout
@@ -74,6 +74,7 @@ defmodule KuToDoWeb.TasksPage do
           {%if @error != ""}<p role="alert">{@error}</p>{/if}
           <button class="add" type="submit">Sign in</button>
         </form>
+        <InstallGuide />
       </main>
     {%else}
       <dialog id="import-lists" $ref="import_lists" aria-labelledby="import-heading">
@@ -154,6 +155,7 @@ defmodule KuToDoWeb.TasksPage do
             <button class="add" type="submit">+ New list</button>
           </form>
           <button class="link" aria-haspopup="dialog" $click="open_import">Import lists</button>
+          <InstallGuide />
         </aside>
         <main aria-labelledby="heading">
           {%if @notice != ""}<p class="mb-4 rounded-xl bg-mint px-4 py-3 text-sm text-pine" aria-live="polite">{@notice}</p>{/if}

@@ -2,6 +2,13 @@
 
 A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQLite.
 
+## Install on iPhone
+
+1. Open [kutodo.app](https://kutodo.app/) in Safari and tap **Share**. Depending on your toolbar, open the page menu first.
+2. Tap **Add to Home Screen**. If it's missing, scroll down to **Edit Actions** and add it.
+3. Turn on **Open as Web App** if shown, then tap **Add**.
+4. Open **KuToDo** from your Home Screen and sign in if prompted. You need an internet connection to use your lists.
+
 ## Accounts and lists
 
 1. Sign in with your existing username and password. Public registration is disabled.
