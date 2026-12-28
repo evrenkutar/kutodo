@@ -6,6 +6,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 1. Sign in with your existing username and password. Public registration is disabled.
 2. Open the left menu to switch lists or enter a name and select **+ New list**. New lists are private. Use the button beside KuToDo to show or hide the menu.
+   Select the pin beside a list to put it at the top of your menu. Pin multiple lists to show the most recently pinned first. Select the pin again to unpin. Your pins are private.
 3. As the owner, select the gear beside the list name to open **List settings**. To rename the list, edit its name and select **Rename**.
 4. To share the list, enter another registered username and select **Share**. Members can add, complete, reopen and delete tasks. Select **Refresh** to see their changes. Select **Remove access** to revoke a membership.
 5. To permanently delete a list and its tasks for everyone, select **Remove list**, check the list name and select **Confirm removal**.
@@ -15,7 +16,7 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 - Select the branching **+** beside a task to add a subtask. Check or reopen each subtask independently. To delete a task with subtasks, confirm **Delete all**.
 - Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** under a task to do the same for its checklist. The open count refers to top-level tasks.
 - As the owner, select **List settings → Clean up completed items → Delete completed items** to permanently delete checked tasks and subtasks for everyone on that list. Open subtasks of deleted parents become top-level tasks.
-- Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
+- Star a list to put it just below your pinned lists. Star a task to move it to the top of its section. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
 - Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
 - On a shared list, select the person icon beside the task star and choose a member. Select their photo or initial to reassign the task or choose **Unassign**. Owners and members can change assignments. Removing a member clears their assignments on that list.

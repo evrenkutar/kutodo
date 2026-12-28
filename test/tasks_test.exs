@@ -149,6 +149,36 @@ defmodule KuToDo.TasksTest do
     assert server.next_action.params.board.active.name == "Next"
   end
 
+  test "newest pins come first, ahead of stars, until unpinned", %{owner: owner, list: first} do
+    {:ok, second} = Tasks.create_list(owner, "Second")
+    {:ok, third} = Tasks.create_list(owner, "Third")
+    {:ok, _} = Tasks.edit(owner, second, :star_list)
+    order = fn -> Enum.map(Tasks.workspace(owner).lists, & &1.id) end
+
+    assert {:ok, ^third} = Tasks.edit(owner, third, {:pin_list, true})
+    assert order.() == [third, second, first]
+    assert {:ok, ^first} = Tasks.edit(owner, first, {:pin_list, true})
+    assert order.() == [first, third, second]
+    assert {:ok, ^third} = Tasks.edit(owner, third, {:pin_list, false})
+    assert order.() == [first, second, third]
+    assert {:ok, ^first} = Tasks.edit(owner, first, {:pin_list, false})
+    assert order.() == [second, first, third]
+  end
+
+  test "members' pins are personal and cleared when access ends", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    assert {:error, _} = Tasks.edit(member, list, {:pin_list, true})
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    assert {:ok, ^list} = Tasks.edit(member, list, {:pin_list, true})
+    assert [%{id: ^list, pinned: true}, _] = Tasks.workspace(member).lists
+    refute Tasks.workspace(owner).active.pinned
+
+    {:ok, _} = Tasks.edit(owner, list, {:revoke, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, {:pin_list, true})
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    refute Tasks.workspace(member, list).active.pinned
+  end
+
   test "stars sort lists and tasks for the current user only", %{owner: owner, member: member} do
     {:ok, list} = Tasks.create_list(owner, "Weekend")
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})

@@ -55,8 +55,12 @@
     body:has(.backdrop) :is(header, main) { interactivity: inert; }
   }
   nav { @apply flex flex-col gap-1; }
-  nav button { @apply flex items-center gap-2 px-3 py-2 text-left font-semibold wrap-anywhere hover:bg-paper; }
-  nav button[aria-current=true] { @apply bg-pine text-white; }
+  .list-row { @apply flex items-center rounded-xl hover:bg-paper; }
+  .list-row:has([aria-current=true]) { @apply bg-pine text-white; }
+  .list-row [aria-current] { @apply flex min-w-0 flex-1 items-center gap-2 py-2 pr-1 pl-3 text-left font-semibold wrap-anywhere; }
+  .pin { @apply mr-1 grid size-10 shrink-0 place-items-center opacity-65 hover:bg-current/10 hover:opacity-100; }
+  .pin[aria-pressed=true] { @apply opacity-100; }
+  .pin[aria-pressed=true] svg { @apply fill-current; }
   nav small { @apply block text-xs font-normal opacity-80; }
   .new-list { @apply flex-col border-t border-stone-200 pt-4; }
   .heading { @apply flex items-center gap-2; }
