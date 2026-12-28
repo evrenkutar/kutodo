@@ -61,6 +61,8 @@ defmodule KuToDo.Accounts do
       String.length(value) in 12..128
   end
 
+  def session_lifetime, do: @session_lifetime
+
   def start_session(id) do
     token = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false)
     now = System.system_time(:second)

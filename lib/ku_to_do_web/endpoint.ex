@@ -24,6 +24,7 @@ defmodule KuToDoWeb.Endpoint do
     store: :cookie,
     key: "_kutodo",
     signing_salt: "kutodo-session",
+    max_age: Accounts.session_lifetime(),
     same_site: "Lax"
 
   plug :profile_picture

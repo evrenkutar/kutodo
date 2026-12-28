@@ -53,7 +53,11 @@ docker build -t kutodo .
 docker run --rm -p 127.0.0.1:4000:4000 -v kutodo_tasks:/app/data kutodo
 ```
 
-Use a single instance per database. For persistent sessions, set `SECRET_KEY_BASE` to a long random secret in the container environment. With the default per-boot key, sign in again after restarting the server. Passwords are hashed with Argon2id. Use HTTPS before allowing non-local access.
+Keep the `tasks` volume across rebuilds and restarts so users stay signed in for up to 14 days from login. KuToDo saves a private signing key beside the database (`/app/data/kutodo.db.secret_key_base` in Docker). Back up both files securely. If you set `SECRET_KEY_BASE`, KuToDo uses that value instead. Keep it consistent across deployments.
+
+When upgrading from a version that generated a temporary key at boot, users may need to sign in once after the upgrade.
+
+Use a single instance per database. Passwords are hashed with Argon2id. Use HTTPS before allowing non-local access.
 
 For a fresh database, provision accounts on the server with `KuToDo.Accounts.register(username, password)`. Use 3 to 32 letters, numbers or underscores for the username and 12 to 128 characters for the password.
 
