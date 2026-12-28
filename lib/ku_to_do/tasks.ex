@@ -20,7 +20,8 @@ defmodule KuToDo.Tasks do
 
   def icons, do: @icons
 
-  def workspace(user_id, selected \\ nil) when is_integer(user_id) do
+  @doc "Pass a task ID to load only its note and subtasks, or nil for just the list rows."
+  def workspace(user_id, selected \\ nil, detail \\ :all) when is_integer(user_id) do
     {:ok, result} =
       Repo.transact(fn ->
         sql = """
@@ -60,7 +61,7 @@ defmodule KuToDo.Tasks do
                active: active,
                members: Enum.map(members, &elem(&1, 0)),
                pictures: Map.new(members),
-               tasks: tasks(active.id, user_id)
+               tasks: tasks(active.id, user_id, detail)
              }}
         end
       end)
@@ -79,20 +80,32 @@ defmodule KuToDo.Tasks do
     for [username, picture] <- Repo.query!(sql, [list_id]).rows, do: {username, picture}
   end
 
-  defp tasks(list_id, user_id) do
+  defp tasks(list_id, user_id, detail) do
+    all = if detail == :all, do: 1, else: 0
+    task_id = if is_integer(detail), do: detail
+
     sql = """
-    SELECT t.parent_id, t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred
+    SELECT t.parent_id, t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
+           CASE WHEN ? OR t.id = ? THEN t.note END
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
-    WHERE t.list_id = ? ORDER BY starred DESC, t.id DESC
+    WHERE t.list_id = ? AND (? OR t.parent_id IS NULL OR t.parent_id = ?)
+    ORDER BY starred DESC, t.id DESC
     """
 
-    rows = Repo.query!(sql, [user_id, list_id]).rows
+    rows = Repo.query!(sql, [all, task_id, user_id, list_id, all, task_id]).rows
 
     groups =
-      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred] ->
-        %{id: id, title: title, done: done == 1, assignee: assignee, starred: starred == 1}
+      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred, note] ->
+        %{
+          id: id,
+          title: title,
+          done: done == 1,
+          assignee: assignee,
+          starred: starred == 1,
+          note: note
+        }
       end)
 
     for task <- Map.get(groups, nil, []) do
@@ -153,6 +166,20 @@ defmodule KuToDo.Tasks do
         1 -> {:ok, list_id}
         _ -> @denied
       end
+    end
+  end
+
+  defp apply_change(list_id, {:save_note, id, note}, _, _) when is_integer(id) do
+    if is_binary(note) and byte_size(note) <= 16_000 and String.valid?(note) and
+         String.length(note) <= 4000 do
+      sql = "UPDATE tasks SET note = ? WHERE list_id = ? AND id = ? AND parent_id IS NULL"
+
+      case Repo.query!(sql, [note, list_id, id]).num_rows do
+        1 -> {:ok, list_id}
+        _ -> @denied
+      end
+    else
+      {:error, "Use up to 4,000 characters for the note."}
     end
   end
 

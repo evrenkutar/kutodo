@@ -19,13 +19,14 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 ## Organizing tasks
 
-- Select the branching **+** beside a task to add a subtask. Check or reopen each subtask independently. To delete a task with subtasks, confirm **Delete all**.
-- Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** under a task to do the same for its checklist. The open count refers to top-level tasks.
+- Select a task title to open its card. Enter a subtask and select **+ Add**. Check or reopen each subtask independently. To remove the task and its subtasks, select **Delete task** and confirm **Delete all**.
+- Enter a note of up to 4,000 characters and select **Save note**. To remove it, clear the field and save again. Everyone on the list can read and edit the note.
+- Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** in the card to do the same for its checklist. The open count refers to top-level tasks.
 - As the owner, select **List settings → Clean up completed items → Delete completed items** to permanently delete checked tasks and subtasks for everyone on that list. Open subtasks of deleted parents become top-level tasks.
 - Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
 - Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
-- On a shared list, select the person icon beside the task star and choose a member. Select their photo or initial to reassign the task or choose **Unassign**. Owners and members can change assignments. Removing a member clears their assignments on that list.
+- On a shared list, open the task card and choose a member under **Assign to**. Select the thumbnail beside the task star to reopen the card, then choose another member or **Unassign**. Owners and members can change assignments. Removing a member clears their assignments on that list.
 
 ## Import Microsoft To Do lists
 

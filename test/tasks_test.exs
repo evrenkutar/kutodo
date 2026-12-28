@@ -93,6 +93,25 @@ defmodule KuToDo.TasksTest do
     assert Tasks.workspace(ctx.owner, shared).tasks == []
   end
 
+  test "task notes are shared with current list members and can be cleared", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Pack"})
+    [%{id: id, note: ""}] = Tasks.workspace(owner).tasks
+    note = "Bring towels\nMeet at 8:30 🏕️"
+    save = {:save_note, id, note}
+    assert {:error, _} = Tasks.edit(member, list, save)
+    assert {:error, _} = Tasks.edit(member, Tasks.workspace(member).active.id, save)
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    assert {:ok, ^list} = Tasks.edit(member, list, save)
+    assert {:error, _} = Tasks.edit(member, list, {:save_note, id, String.duplicate("a", 4001)})
+    assert [%{note: ^note}] = Tasks.workspace(owner, list, id).tasks
+    assert [%{note: nil}] = Tasks.workspace(owner, list, nil).tasks
+    {:ok, _} = Tasks.edit(owner, list, {:revoke, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, {:save_note, id, ""})
+    assert {:ok, _} = Tasks.edit(owner, list, {:save_note, id, ""})
+    assert [%{note: ""}] = Tasks.workspace(owner).tasks
+  end
+
   test "subtasks are confined to one level and the shared list", ctx do
     %{owner: owner, member: member, list: list} = ctx
     {:ok, _} = Tasks.edit(owner, list, {:add, "Pack"})
