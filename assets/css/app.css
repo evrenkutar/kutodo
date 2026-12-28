@@ -79,9 +79,20 @@
   .danger { @apply bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800; }
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
-  ul { @apply mt-5 divide-y divide-stone-200; }
-  li { @apply flex items-center gap-x-1 py-2; }
-  .assignee { @apply grid size-10 shrink-0 place-items-center text-muted hover:bg-mint; }
+  .tasks { @apply mt-3 divide-y divide-stone-200; }
+  .task-row { @apply flex items-center gap-x-1 py-2; }
+  .assignee, .add-step { @apply grid size-10 shrink-0 place-items-center text-muted hover:bg-mint; }
+  .add-step[aria-expanded=true] { @apply bg-mint text-pine; }
+  .subtasks { @apply mb-3 ml-2 border-l-2 border-pine/15 pl-4 text-sm sm:ml-4; }
+  .subtasks .task-row { @apply py-0; }
+  .subtasks input[type=checkbox] { @apply size-4; }
+  .completed { @apply mt-4 flex min-h-11 w-full items-center gap-2 text-sm font-semibold text-muted hover:text-pine; }
+  .completed::after { content: ''; @apply flex-1 border-t border-pine/25; }
+  .completed span { @apply grid size-6 place-items-center rounded-full bg-paper text-xl leading-none text-pine; }
+  .completed[aria-expanded=true] span { @apply rotate-90; }
+  .completed + .tasks, .subtasks .completed { @apply mt-0; }
+  .subtasks .completed { @apply text-xs; }
+  .subtasks .completed span { @apply bg-transparent; }
   li label { @apply flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 wrap-anywhere; }
   input[type=checkbox] { @apply size-5 shrink-0 accent-pine; }
   input:checked + span { @apply text-muted line-through; }

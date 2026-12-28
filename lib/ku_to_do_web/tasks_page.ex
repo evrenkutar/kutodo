@@ -18,6 +18,9 @@ defmodule KuToDoWeb.TasksPage do
   state :drawer_open, :boolean, default: false
   state :settings, :string, default: "closed"
   state :draft, :string, default: ""
+  state :adding_to, :integer, default: 0
+  state :removing, :integer, default: 0
+  state :hidden_done, :map, default: %{}
   state :new_list, :string, default: ""
   state :invite, :string, default: ""
   state :error, :string, default: ""
@@ -75,7 +78,7 @@ defmodule KuToDoWeb.TasksPage do
     {%else}
       <dialog id="import-lists" $ref="import_lists" aria-labelledby="import-heading">
         <h2 id="import-heading">Import from Microsoft To Do</h2>
-        <p class="mt-2 text-sm text-muted">Import open and completed tasks into private lists. Each checklist step becomes a separate task with its original checkmark. Duplicate titles in the same list are skipped.</p>
+        <p class="mt-2 text-sm text-muted">Import open and completed tasks into private lists. Checklist steps become subtasks. Reimport the same files to group previously imported steps. Duplicate titles are skipped within each list or parent task.</p>
         <form method="post" $submit={command: :import_lists}>
           <label for="exports" class="font-semibold">Choose JSON files</label>
           <input id="exports" type="file" accept=".json,application/json" multiple required />
@@ -232,35 +235,92 @@ defmodule KuToDoWeb.TasksPage do
                 <p>Add a task above to get started.</p>
               </div>
             {%else}
-              <ul>
-                {%for task <- @board.tasks}
-                  <li>
-                    <label>
-                      <input type="checkbox" checked={task.done} $change={command: :toggle, params: %{list_id: @board.active.id, id: task.id}} />
-                      <span>{task.title}</span>
-                    </label>
-                    {%if @board.active.shared}
-                      <button class="assignee" aria-label={"Assign " <> task.title} aria-haspopup="dialog" title={if(task.assignee, do: "Assigned to " <> task.assignee, else: "Assign task")} $click={:choose_assignee, task: task}>
-                        {%if task.assignee}
-                          <Avatar username={task.assignee} picture={Map.get(@board.pictures, task.assignee)} />
-                        {%else}
-                          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
-                            <circle cx="10" cy="7" r="4" /><path d="M3 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M19 7v6m-3-3h6" />
-                          </svg>
+              {%for {done, tasks} <- sections(@board.tasks)}
+                {%if done and tasks != []}
+                  <button class="completed" aria-expanded={if(@hidden_done[0], do: "false", else: "true")} $click={:toggle_completed, id: 0}>
+                    <span aria-hidden="true">›</span> Completed ({length(tasks)})
+                  </button>
+                {/if}
+                {%if tasks != [] and !(done and @hidden_done[0])}
+                  <ul class="tasks">
+                    {%for task <- tasks}
+                      <li>
+                        <div class="task-row">
+                          <label>
+                            <input type="checkbox" checked={task.done} $change={command: :toggle, params: %{list_id: @board.active.id, id: task.id}} />
+                            <span>{task.title}</span>
+                          </label>
+                          <button class="add-step" title="Add subtask" aria-label={"Add subtask to " <> task.title} aria-expanded={if(@adding_to == task.id, do: "true", else: "false")} $click={:add_step, id: task.id}>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                              <path d="M4 4v9a2 2 0 0 0 2 2h4m6-5v10m-5-5h10" />
+                            </svg>
+                          </button>
+                          {%if @board.active.shared}
+                            <button class="assignee" aria-label={"Assign " <> task.title} aria-haspopup="dialog" title={if(task.assignee, do: "Assigned to " <> task.assignee, else: "Assign task")} $click={:choose_assignee, task: Map.take(task, [:id, :title, :assignee])}>
+                              {%if task.assignee}
+                                <Avatar username={task.assignee} picture={Map.get(@board.pictures, task.assignee)} />
+                              {%else}
+                                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                                  <circle cx="10" cy="7" r="4" /><path d="M3 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M19 7v6m-3-3h6" />
+                                </svg>
+                              {/if}
+                            </button>
+                          {/if}
+                          <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={command: :star_task, params: %{list_id: @board.active.id, id: task.id}}>
+                            {if(task.starred, do: "★", else: "☆")}
+                          </button>
+                          <button class="delete" aria-label={"Delete " <> task.title} $click={delete_event(task, @board.active.id)}>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                              <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                            </svg>
+                          </button>
+                        </div>
+                        {%if @removing == task.id}
+                          <div class="mb-2 rounded-xl bg-paper p-3 text-sm">
+                            <p>Delete this task and all its subtasks?</p>
+                            <div class="mt-2 flex justify-end gap-3">
+                              <button class="link" $click={:ask_delete, id: 0}>Cancel</button>
+                              <button class="danger" $click={command: :delete_tree, params: %{list_id: @board.active.id, id: task.id, confirmed: true}}>Delete all</button>
+                            </div>
+                          </div>
                         {/if}
-                      </button>
-                    {/if}
-                    <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={command: :star_task, params: %{list_id: @board.active.id, id: task.id}}>
-                      {if(task.starred, do: "★", else: "☆")}
-                    </button>
-                    <button class="delete" aria-label={"Delete " <> task.title} $click={command: :delete, params: %{list_id: @board.active.id, id: task.id}}>
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
-                      </svg>
-                    </button>
-                  </li>
-                {/for}
-              </ul>
+                        {%if @adding_to == task.id}
+                          <form class="mb-2 ml-5" $submit={command: :add_subtask, params: %{list_id: @board.active.id, id: task.id}}>
+                            <input name="title" aria-label="New subtask" placeholder="New subtask" autocomplete="off" required maxlength="200" />
+                            <button class="add" type="submit">+ Add</button>
+                          </form>
+                        {/if}
+                        {%if task.subtasks != []}
+                          <div class="subtasks">
+                            {%for {checked, steps} <- sections(task.subtasks)}
+                              {%if checked and steps != []}
+                                <button class="completed" aria-expanded={if(@hidden_done[task.id], do: "false", else: "true")} $click={:toggle_completed, id: task.id}>
+                                  <span aria-hidden="true">›</span> Completed subtasks ({length(steps)})
+                                </button>
+                              {/if}
+                              {%if steps != [] and !(checked and @hidden_done[task.id])}
+                                <ul aria-label={"Subtasks of " <> task.title}>
+                                  {%for step <- steps}
+                                    <li class="task-row">
+                                      <label>
+                                        <input type="checkbox" checked={step.done} $change={command: :toggle, params: %{list_id: @board.active.id, id: step.id}} />
+                                        <span>{step.title}</span>
+                                      </label>
+                                      <button class="delete" title="Delete subtask" aria-label={"Delete subtask " <> step.title} $click={command: :delete, params: %{list_id: @board.active.id, id: step.id}}>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6" /></svg>
+                                      </button>
+                                    </li>
+                                  {/for}
+                                </ul>
+                              {/if}
+                            {/for}
+                          </div>
+                        {/if}
+                      </li>
+                    {/for}
+                  </ul>
+                {/if}
+              {/for}
             {/if}
           {/if}
         </main>
@@ -268,6 +328,28 @@ defmodule KuToDoWeb.TasksPage do
     {/if}
     """
   end
+
+  defp sections(tasks) do
+    [{false, Enum.reject(tasks, & &1.done)}, {true, Enum.filter(tasks, & &1.done)}]
+  end
+
+  defp delete_event(%{id: id, subtasks: []}, list_id),
+    do: [command: :delete, params: %{list_id: list_id, id: id}]
+
+  defp delete_event(task, _list_id), do: [action: :ask_delete, params: %{id: task.id}]
+
+  def action(:toggle_completed, %{id: id}, component) do
+    hidden = component.state.hidden_done
+    put_state(component, hidden_done: Map.put(hidden, id, !hidden[id]))
+  end
+
+  def action(:add_step, %{id: id}, component) do
+    adding_to = if component.state.adding_to == id, do: 0, else: id
+    put_state(component, adding_to: adding_to, removing: 0)
+  end
+
+  def action(:ask_delete, %{id: id}, component),
+    do: put_state(component, removing: id, adding_to: 0)
 
   def action(:open_import, _, component) do
     JS.element(:import_lists) |> JS.call(:showModal, [])
@@ -328,6 +410,13 @@ defmodule KuToDoWeb.TasksPage do
       drawer_open: false,
       settings: params.settings,
       draft: "",
+      adding_to: 0,
+      removing: 0,
+      hidden_done:
+        if(params.username == component.state.username,
+          do: component.state.hidden_done,
+          else: %{}
+        ),
       new_list: "",
       invite: "",
       notice: Map.get(params, :notice, ""),
@@ -428,8 +517,12 @@ defmodule KuToDoWeb.TasksPage do
   defp perform(user, :import_lists, %{event: %{"export_data" => json}}) do
     with {:ok, stats} <- MicrosoftToDo.import_lists(user, json) do
       notice =
-        "New lists: #{stats.created}. Tasks added: #{stats.added} (#{stats.done} completed). " <>
-          "Duplicates skipped: #{stats.duplicates}."
+        "New lists: #{stats.created}. Items added: #{stats.added} (#{stats.done} completed). " <>
+          "Duplicates skipped: #{stats.duplicates}." <>
+          if(stats.nested > 0,
+            do: " Existing items grouped as subtasks: #{stats.nested}.",
+            else: ""
+          )
 
       {:ok, stats.first, notice}
     end
@@ -454,6 +547,12 @@ defmodule KuToDoWeb.TasksPage do
 
   defp perform(user, :add, %{list_id: list, event: %{"title" => title}}),
     do: Tasks.edit(user, list, {:add, title})
+
+  defp perform(user, :add_subtask, %{list_id: list, id: id, event: %{"title" => title}}),
+    do: Tasks.edit(user, list, {:add_subtask, id, title})
+
+  defp perform(user, :delete_tree, %{list_id: list, id: id, confirmed: true}),
+    do: Tasks.edit(user, list, {:delete_tree, id})
 
   defp perform(user, :share, %{list_id: list, event: %{"member" => name}}),
     do: Tasks.edit(user, list, {:share, name})

@@ -81,15 +81,23 @@ defmodule KuToDo.Tasks do
 
   defp tasks(list_id, user_id) do
     sql = """
-    SELECT t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred
+    SELECT t.parent_id, t.id, t.title, t.done, u.username, s.user_id IS NOT NULL AS starred
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
     WHERE t.list_id = ? ORDER BY starred DESC, t.id DESC
     """
 
-    for [id, title, done, assignee, starred] <- Repo.query!(sql, [user_id, list_id]).rows,
-        do: %{id: id, title: title, done: done == 1, assignee: assignee, starred: starred == 1}
+    rows = Repo.query!(sql, [user_id, list_id]).rows
+
+    groups =
+      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred] ->
+        %{id: id, title: title, done: done == 1, assignee: assignee, starred: starred == 1}
+      end)
+
+    for task <- Map.get(groups, nil, []) do
+      Map.put(task, :subtasks, Map.get(groups, task.id, []))
+    end
   end
 
   def list_name(value), do: text(value, 60)
@@ -131,6 +139,20 @@ defmodule KuToDo.Tasks do
     with {:ok, title} <- task_title(title) do
       Repo.query!("INSERT INTO tasks (list_id, title) VALUES (?, ?)", [list_id, title])
       {:ok, list_id}
+    end
+  end
+
+  defp apply_change(list_id, {:add_subtask, parent_id, title}, _, _) when is_integer(parent_id) do
+    with {:ok, title} <- task_title(title) do
+      sql = """
+      INSERT INTO tasks (list_id, parent_id, title)
+      SELECT list_id, id, ? FROM tasks WHERE list_id = ? AND id = ? AND parent_id IS NULL
+      """
+
+      case Repo.query!(sql, [title, list_id, parent_id]).num_rows do
+        1 -> {:ok, list_id}
+        _ -> @denied
+      end
     end
   end
 
@@ -181,6 +203,16 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(list_id, {:delete, id}, _, _) when is_integer(id) do
+    # A collaborator may have added a subtask since the last refresh.
+    sql = """
+    DELETE FROM tasks WHERE list_id = ? AND id = ?
+    AND NOT EXISTS (SELECT 1 FROM tasks child WHERE child.parent_id = tasks.id)
+    """
+
+    change_one(sql, list_id, id)
+  end
+
+  defp apply_change(list_id, {:delete_tree, id}, _, _) when is_integer(id) do
     change_one("DELETE FROM tasks WHERE list_id = ? AND id = ?", list_id, id)
   end
 

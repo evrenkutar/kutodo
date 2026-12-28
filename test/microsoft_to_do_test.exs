@@ -36,15 +36,67 @@ defmodule KuToDo.MicrosoftToDoTest do
 
     assert [
              %{title: "Tickets", starred: true},
-             %{title: "Pack", done: false},
-             %{title: "Boots", done: false},
-             %{title: "Map", done: true},
-             %{title: "Finished", done: true},
-             %{title: "Old", done: false},
+             %{
+               title: "Pack",
+               done: false,
+               subtasks: [
+                 %{title: "Boots", done: false},
+                 %{title: "Map", done: true}
+               ]
+             },
+             %{title: "Finished", done: true, subtasks: [%{title: "Old", done: false}]},
              %{title: "Closed", done: true}
            ] = Tasks.workspace(user, id).tasks
 
     assert {:ok, %{added: 0, done: 0, duplicates: 7}} = MicrosoftToDo.import_lists(user, json)
+  end
+
+  test "deduplicate steps per parent and add new steps to existing tasks", %{user: user} do
+    trip = fn title ->
+      Map.put(task(title), :checklistItems, [
+        %{displayName: "Map", isChecked: false},
+        %{displayName: " map ", isChecked: true}
+      ])
+    end
+
+    {:ok, %{first: id}} = MicrosoftToDo.import_lists(user, export([list("Trip", [task("Walk")])]))
+    json = export([list("Trip", [trip.("Walk"), trip.("Drive"), task("Map")])])
+    assert {:ok, %{added: 4, duplicates: 3}} = MicrosoftToDo.import_lists(user, json)
+    assert {:ok, %{added: 0, duplicates: 7}} = MicrosoftToDo.import_lists(user, json)
+
+    assert [
+             %{title: "Drive", subtasks: [%{title: "Map"}]},
+             %{title: "Map", subtasks: []},
+             %{title: "Walk", subtasks: [%{title: "Map"}]}
+           ] = Tasks.workspace(user, id).tasks
+  end
+
+  test "reimport nests flat steps in place without undoing local changes", %{user: user} do
+    {:ok, %{first: id}} =
+      MicrosoftToDo.import_lists(user, export([list("Trip", [task("Pack"), task("Tent")])]))
+
+    [_, tent] = Tasks.workspace(user, id).tasks
+    {:ok, _} = Tasks.edit(user, id, {:toggle, tent.id})
+    {:ok, _} = Tasks.edit(user, id, {:add, "Other"})
+    pack = Map.put(task("Pack"), :checklistItems, [%{displayName: "Tent", isChecked: false}])
+    json = export([list("Trip", [pack])])
+    assert {:ok, %{nested: 1, added: 0}} = MicrosoftToDo.import_lists(user, json)
+    assert {:ok, %{nested: 0, added: 0}} = MicrosoftToDo.import_lists(user, json)
+
+    assert [%{title: "Other"}, %{title: "Pack", subtasks: [step]}] =
+             Tasks.workspace(user, id).tasks
+
+    assert step.id == tent.id and step.done
+  end
+
+  test "an ambiguous parent rolls back the batch instead of guessing", %{user: user} do
+    id = Tasks.workspace(user).active.id
+    for title <- ["Pack", "PACK"], do: Tasks.edit(user, id, {:add, title})
+    pack = Map.put(task("Pack"), :checklistItems, [%{displayName: "Tent", isChecked: false}])
+    json = export([list("Trip", []), list("My tasks", [pack])])
+    assert {:error, _} = MicrosoftToDo.import_lists(user, json)
+    assert length(Tasks.workspace(user).lists) == 1
+    assert [%{subtasks: []}, %{subtasks: []}] = Tasks.workspace(user).tasks
   end
 
   test "duplicates are scoped to a list across files, repeated imports and existing completed tasks",

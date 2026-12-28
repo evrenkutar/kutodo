@@ -93,6 +93,30 @@ defmodule KuToDo.TasksTest do
     assert Tasks.workspace(ctx.owner, shared).tasks == []
   end
 
+  test "subtasks are confined to one level and the shared list", ctx do
+    %{owner: owner, member: member, list: list} = ctx
+    {:ok, _} = Tasks.edit(owner, list, {:add, "Pack"})
+    [parent] = Tasks.workspace(owner).tasks
+    add = {:add_subtask, parent.id, "Tent"}
+    other = Tasks.workspace(member).active.id
+    assert {:error, _} = Tasks.edit(member, list, add)
+    assert {:error, _} = Tasks.edit(member, other, add)
+    {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
+    assert {:ok, ^list} = Tasks.edit(member, list, add)
+    assert [%{subtasks: [%{title: "Tent", id: child}]}] = Tasks.workspace(owner).tasks
+    assert {:error, _} = Tasks.edit(owner, list, {:add_subtask, child, "Too deep"})
+    assert {:ok, _} = Tasks.edit(member, list, {:toggle, child})
+    assert [%{done: false, subtasks: [%{done: true}]}] = Tasks.workspace(owner).tasks
+    assert {:error, _} = Tasks.edit(owner, list, {:delete, parent.id})
+    assert {:ok, _} = Tasks.edit(member, list, {:delete, child})
+    assert [%{subtasks: []}] = Tasks.workspace(owner).tasks
+    {:ok, _} = Tasks.edit(owner, list, add)
+    {:ok, _} = Tasks.edit(owner, list, {:revoke, "bob"})
+    assert {:error, _} = Tasks.edit(member, list, {:delete_tree, parent.id})
+    assert {:ok, _} = Tasks.edit(owner, list, {:delete_tree, parent.id})
+    assert Repo.query!("SELECT id FROM tasks WHERE list_id = ?", [list]).rows == []
+  end
+
   test "only the owner can rename or remove a shared list", ctx do
     %{owner: owner, member: member, list: list} = ctx
     assert {:ok, ^list} = Tasks.edit(owner, list, {:add, "Pack"})

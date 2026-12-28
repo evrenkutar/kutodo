@@ -12,6 +12,8 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 ## Organizing tasks
 
+- Select the branching **+** beside a task to add a subtask. Check or reopen each subtask independently. To delete a task with subtasks, confirm **Delete all**.
+- Select **Completed** below the open tasks to hide or show finished tasks. Select **Completed subtasks** under a task to do the same for its checklist. The open count refers to top-level tasks.
 - Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
 - Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
@@ -21,9 +23,10 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 Open **Lists → Import lists**. Select multiple Microsoft To Do JSON files, each with one entry in `lists` containing `displayName` and `tasks`. Review the list names and select **Import**. Choose up to 50 files (5 MB total, 2,000 items) per batch.
 
-- Each list is private. A matching private list in your account receives only new items. If only a shared list matches, you get a separate private list.
-- Import both open and completed tasks. Each checklist step becomes a separate task with its own checked or unchecked state, independent of the parent task. High-importance tasks get a personal star.
-- List names and task titles are compared without case or extra whitespace. Duplicates are skipped within each list, including tasks you already completed in KuToDo. You can import the same files again to pick up new items.
+- Import into a new or matching private list. If only a shared list matches, you get a separate private list.
+- Import open and completed tasks with checklist steps nested under their parent. Each step has its own checked state. High-importance tasks get a personal star.
+- Duplicate titles are skipped within each list for tasks and within each parent for subtasks, ignoring case and extra whitespace.
+- To regroup steps from the earlier flat importer, select the same files again. KuToDo matches the original sequence of titles and preserves local checkmarks. If the original sequence is incomplete or ambiguous, review any separate tasks after import.
 
 ## Docker
 
