@@ -69,13 +69,19 @@ defmodule KuToDo.Tasks do
     result
   end
 
+  @member_ids """
+  SELECT owner_id AS user_id FROM lists WHERE id = ?1
+  UNION ALL SELECT user_id FROM memberships WHERE list_id = ?1
+  """
+
+  defp member?(list, user) do
+    Repo.query!("SELECT 1 WHERE ?2 IN (#{@member_ids})", [list, user]).rows == [[1]]
+  end
+
   defp members(list_id) do
     sql = """
     SELECT u.username, COALESCE(p.key, '') FROM users u
-    JOIN (
-      SELECT owner_id AS user_id FROM lists WHERE id = ?1
-      UNION ALL SELECT user_id FROM memberships WHERE list_id = ?1
-    ) m ON u.id = m.user_id
+    JOIN (#{@member_ids}) m ON u.id = m.user_id
     LEFT JOIN profile_pictures p ON p.user_id = u.id
     ORDER BY u.username
     """
@@ -141,15 +147,7 @@ defmodule KuToDo.Tasks do
     # Take the SQLite write lock before checking membership, including for revocations.
     Repo.transact(
       fn ->
-        sql = """
-        SELECT 1 FROM lists WHERE id = ?1 AND
-          (owner_id = ?2 OR EXISTS (SELECT 1 FROM memberships WHERE list_id = ?1 AND user_id = ?2))
-        """
-
-        case Repo.query!(sql, [list_id, user_id]).rows do
-          [[1]] -> apply_change(list_id, change, user_id)
-          [] -> @denied
-        end
+        if member?(list_id, user_id), do: apply_change(list_id, change, user_id), else: @denied
       end,
       mode: :immediate
     )
@@ -215,10 +213,7 @@ defmodule KuToDo.Tasks do
   defp apply_change(list_id, {:assign, id, username}, _) when is_integer(id) do
     sql = """
     UPDATE tasks SET assignee_id = u.id FROM users u
-    WHERE tasks.list_id = ?1 AND tasks.id = ?2 AND u.username = ?3 AND u.id IN (
-      SELECT owner_id FROM lists WHERE id = ?1
-      UNION ALL SELECT user_id FROM memberships WHERE list_id = ?1
-    )
+    WHERE tasks.list_id = ?1 AND tasks.id = ?2 AND u.username = ?3 AND u.id IN (#{@member_ids})
     """
 
     case Repo.query!(sql, [list_id, id, Accounts.normalize(username)]).num_rows do
@@ -267,6 +262,18 @@ defmodule KuToDo.Tasks do
 
   defp apply_change(list_id, {:toggle, id}, _) when is_integer(id) do
     change_one("UPDATE tasks SET done = NOT done WHERE list_id = ? AND id = ?", list_id, id)
+  end
+
+  defp apply_change(list, {kind, id, target}, user)
+       when kind in [:move, :clone] and is_integer(id) and is_integer(target) and target != list do
+    root = "SELECT 1 FROM tasks WHERE list_id = ? AND id = ? AND parent_id IS NULL"
+
+    if member?(target, user) and Repo.query!(root, [list, id]).rows == [[1]] do
+      transfer(kind, list, id, target)
+      {:ok, list}
+    else
+      @denied
+    end
   end
 
   defp apply_change(list_id, {:delete, id}, _) when is_integer(id) do
@@ -346,6 +353,43 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(_, _, _), do: @denied
+
+  # Only destination members may retain an assignment or a personal star.
+  @assignee "CASE WHEN assignee_id IN (#{@member_ids}) THEN assignee_id END"
+
+  defp transfer(:move, list, id, target) do
+    sql = """
+    UPDATE tasks SET list_id = ?1, assignee_id = #{@assignee}
+    WHERE list_id = ?2 AND (id = ?3 OR parent_id = ?3)
+    """
+
+    Repo.query!(sql, [target, list, id])
+
+    stars = """
+    DELETE FROM task_stars WHERE user_id NOT IN (#{@member_ids})
+    AND task_id IN (SELECT id FROM tasks WHERE id = ?2 OR parent_id = ?2)
+    """
+
+    Repo.query!(stars, [target, id])
+  end
+
+  defp transfer(:clone, list, id, target) do
+    parent = """
+    INSERT INTO tasks (list_id, title, note, done, assignee_id)
+    SELECT ?1, title, note, done, #{@assignee} FROM tasks
+    WHERE list_id = ?2 AND id = ?3 RETURNING id
+    """
+
+    [[copy]] = Repo.query!(parent, [target, list, id]).rows
+
+    steps = """
+    INSERT INTO tasks (list_id, title, note, done, assignee_id, parent_id)
+    SELECT ?1, title, note, done, #{@assignee}, ?4 FROM tasks
+    WHERE list_id = ?2 AND parent_id = ?3 ORDER BY id
+    """
+
+    Repo.query!(steps, [target, list, id, copy])
+  end
 
   defp toggle_star(kind, id, user_id) when kind in [:list, :task] do
     delete = "DELETE FROM #{kind}_stars WHERE #{kind}_id = ? AND user_id = ?"

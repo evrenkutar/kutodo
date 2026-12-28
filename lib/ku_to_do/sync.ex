@@ -68,20 +68,26 @@ defmodule KuToDo.Sync do
               @conflict
           end
 
+        action
+        when action in ["move", "clone"] and is_integer(value) and
+               value > 0 and value <= 9_007_199_254_740_991 ->
+          # Don't send a collaborator's unseen note or new steps to a different list.
+          sql = "SELECT note FROM tasks WHERE list_id = ? AND id = ?"
+
+          with [note, steps] when is_list(steps) <- op["base"],
+               [[^note]] <- Repo.query!(sql, [list, id]).rows,
+               true <- same_children?(user, list, id, steps) do
+            {:ok, {if(action == "move", do: :move, else: :clone), id, value}}
+          else
+            _ -> @conflict
+          end
+
         "delete" when value == [] ->
           {:ok, {:delete, id}}
 
         "delete" when is_list(value) ->
           # Never cascade a deletion onto new subtasks the user didn't confirm.
-          children =
-            Repo.query!("SELECT id FROM tasks WHERE list_id = ? AND parent_id = ? ORDER BY id", [
-              list,
-              id
-            ]).rows
-
-          expected = Enum.map(value, &resolve(user, &1)) |> Enum.sort()
-
-          if expected == Enum.map(children, fn [child] -> {:ok, child} end),
+          if same_children?(user, list, id, value),
             do: {:ok, {:delete_tree, id}},
             else: @conflict
 
@@ -92,6 +98,13 @@ defmodule KuToDo.Sync do
   end
 
   defp change(_, _, _), do: @invalid
+
+  defp same_children?(user, list, id, refs) do
+    sql = "SELECT id FROM tasks WHERE list_id = ? AND parent_id = ? ORDER BY id"
+    children = Repo.query!(sql, [list, id]).rows
+    expected = Enum.map(refs, &resolve(user, &1)) |> Enum.sort()
+    expected == Enum.map(children, fn [child] -> {:ok, child} end)
+  end
 
   defp resolve(_, id) when is_integer(id) and id > 0 and id <= 9_007_199_254_740_991,
     do: {:ok, id}

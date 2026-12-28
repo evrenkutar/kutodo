@@ -25,7 +25,7 @@ defmodule KuToDoWeb.TasksPage do
   state :note_base, :string, default: ""
   state :editing_note, :boolean, default: false
   state :note_saved, :boolean, default: false
-  state :removing, :boolean, default: false
+  state :task_action, :string, default: ""
   state :hidden_done, :map, default: %{}
   state :new_list, :string, default: ""
   state :list_name, :string, default: ""
@@ -224,18 +224,42 @@ defmodule KuToDoWeb.TasksPage do
                 </section>
               {/if}
               <div class="border-t border-stone-200 pt-3 text-sm">
-                {%if @removing}
+                {%if @task_action == "delete"}
                   <p>{if(@board.detail.subtasks == [], do: "Delete this task?", else: "Delete this task and all its subtasks?")}</p>
                   <div class="mt-2 flex justify-end gap-3">
-                  <button class="link dismiss" $click="cancel_delete">Cancel</button>
+                    <button class="link dismiss" $click={:task_action, kind: ""}>Cancel</button>
                   {%if @board.detail.subtasks == []}
                     <button class="danger" $click={:queue, kind: "delete", id: @board.detail.id}>Delete</button>
                   {%else}
                     <button class="danger" $click={:queue, kind: "delete", id: @board.detail.id}>Delete all</button>
                   {/if}
                   </div>
-                {%else}
-                  <button class="link text-red-700" $click="ask_delete">Delete task</button>
+                {/if}
+                {%if @task_action in ["move", "clone"]}
+                  <form class="mt-0" $submit={:queue, kind: @task_action, id: @board.detail.id}>
+                    <label for="destination" class="font-semibold">{if(@task_action == "move", do: "Move to", else: "Clone to")}</label>
+                    <select id="destination" name="destination" required class="w-full min-w-0 rounded-xl border border-stone-300 bg-white p-3 text-base">
+                      <option value="" disabled selected>Choose another list</option>
+                      {%for list <- @board.lists}
+                        {%if list.id != @board.active.id}
+                          <option value={list.id}>{list.name}{if(list.shared, do: " (Shared)", else: "")}</option>
+                        {/if}
+                      {/for}
+                    </select>
+                    <div class="flex items-center justify-end gap-3">
+                      <button type="button" class="link dismiss" $click={:task_action, kind: ""}>Cancel</button>
+                      <button type="submit" class="add py-2 disabled:opacity-50" disabled={@note != @board.detail.note or @step != ""}>{if(@task_action == "move", do: "Move", else: "Clone")}</button>
+                    </div>
+                    {%if @note != @board.detail.note or @step != ""}<small>Finish your note or subtask first.</small>{/if}
+                  </form>
+                {/if}
+                {%if @task_action == ""}
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button class="link disabled:opacity-50" disabled={length(@board.lists) < 2} $click={:task_action, kind: "move"}>Move</button>
+                    <button class="link disabled:opacity-50" disabled={length(@board.lists) < 2} $click={:task_action, kind: "clone"}>Clone</button>
+                    <button class="link ml-auto text-red-700" $click={:task_action, kind: "delete"}>Delete task</button>
+                  </div>
+                  {%if length(@board.lists) < 2}<small>Create another list to move or clone tasks.</small>{/if}
                 {/if}
               </div>
             </div>
@@ -473,8 +497,7 @@ defmodule KuToDoWeb.TasksPage do
   def action(:edit_note, params, component),
     do: put_state(component, editing_note: true, note: params.event.value, note_saved: false)
 
-  def action(:ask_delete, _, component), do: put_state(component, removing: true)
-  def action(:cancel_delete, _, component), do: put_state(component, removing: false)
+  def action(:task_action, %{kind: kind}, component), do: put_state(component, task_action: kind)
 
   def action(:open_import, _, component) do
     JS.element(:import_lists) |> JS.call(:showModal, [])
@@ -504,7 +527,7 @@ defmodule KuToDoWeb.TasksPage do
       note_base: task.note,
       editing_note: false,
       note_saved: false,
-      removing: false,
+      task_action: "",
       error: "",
       notice: ""
     )
@@ -518,6 +541,7 @@ defmodule KuToDoWeb.TasksPage do
     value =
       case kind do
         "note" -> params[:value] || params.event["note"]
+        name when name in ["move", "clone"] -> String.to_integer(params.event["destination"])
         "delete" when is_nil(parent) -> LocalTasks.children(board.detail)
         name when name in ["add", "step"] -> String.trim(params.event["title"])
         _ -> params.value
@@ -530,7 +554,17 @@ defmodule KuToDoWeb.TasksPage do
       key: JS.call(:KuStore, :key, []),
       id: Map.get(params, :id, parent),
       parent: parent,
-      base: if(kind == "note", do: component.state.note_base)
+      base:
+        case kind do
+          "note" ->
+            component.state.note_base
+
+          name when name in ["move", "clone"] ->
+            [board.detail.note, LocalTasks.children(board.detail)]
+
+          _ ->
+            nil
+        end
     }
 
     cond do
@@ -540,7 +574,7 @@ defmodule KuToDoWeb.TasksPage do
       JS.call(:KuStore, :enqueue, [component.state.username, op]) ->
         updated =
           install_board(component, LocalTasks.replay(op, board))
-          |> put_state(error: "", notice: "", removing: false)
+          |> put_state(error: "", notice: "", task_action: "")
 
         case kind do
           "add" ->
@@ -548,6 +582,10 @@ defmodule KuToDoWeb.TasksPage do
 
           "step" ->
             put_state(updated, step: "")
+
+          "clone" ->
+            JS.element(:task_card) |> JS.call(:close, [])
+            put_state(updated, board: %{board | detail: nil})
 
           "note" ->
             put_state(updated,
@@ -573,7 +611,11 @@ defmodule KuToDoWeb.TasksPage do
       board = Enum.reduce(params.pending, params.board, &LocalTasks.replay/2)
 
       component
-      |> put_state(username: params.username, expires: params.expires)
+      |> put_state(
+        username: params.username,
+        expires: params.expires,
+        notice: params[:notice] || component.state.notice
+      )
       |> install_board(board)
     else
       component
@@ -647,7 +689,13 @@ defmodule KuToDoWeb.TasksPage do
   def action(:select_list, %{id: id}, component) do
     if component.state.offline do
       if JS.call(:KuStore, :select, [id]) do
-        put_state(component, drawer_open: false, settings: "closed", draft: "", error: "")
+        put_state(component,
+          drawer_open: false,
+          settings: "closed",
+          draft: "",
+          error: "",
+          notice: ""
+        )
       else
         put_state(component, drawer_open: false, error: "Open this list online first.")
       end
@@ -677,7 +725,7 @@ defmodule KuToDoWeb.TasksPage do
     else
       put_state(component,
         board: Map.put(component.state.board, :detail, nil),
-        removing: false,
+        task_action: "",
         note: "",
         step: "",
         error: ""
@@ -788,7 +836,7 @@ defmodule KuToDoWeb.TasksPage do
 
       previous ->
         JS.exec("document.querySelector('.task-card[open]')?.close()")
-        put_state(component, board: %{board | detail: nil}, removing: false, step: "", note: "")
+        put_state(component, board: %{board | detail: nil}, task_action: "", step: "", note: "")
 
       true ->
         put_state(component, board: board)

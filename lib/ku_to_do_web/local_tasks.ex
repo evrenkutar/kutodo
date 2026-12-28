@@ -27,6 +27,8 @@ defmodule KuToDoWeb.LocalTasks do
   def children(task),
     do: Enum.flat_map(task.subtasks, fn [_, rows] -> Enum.map(rows, & &1.id) end)
 
+  def replay(%{kind: "clone"}, board), do: board
+
   def replay(op, board) do
     tasks = update(board.tasks, op)
 
@@ -116,5 +118,5 @@ defmodule KuToDoWeb.LocalTasks do
 
   defp change(task, %{kind: "done", value: done}), do: %{task | done: done}
   defp change(task, %{kind: "starred", value: starred}), do: %{task | starred: starred}
-  defp change(_, %{kind: "delete"}), do: nil
+  defp change(_, %{kind: kind}) when kind in ["delete", "move"], do: nil
 end

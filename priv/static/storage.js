@@ -79,9 +79,9 @@ window.KuStore = (() => {
     remove(identity);
   }
 
-  function show(board) {
+  function show(board, notice = null) {
     const pending = edits().filter(op => op.list === board.active?.id);
-    dispatch('sync_board', {username, expires, board, pending});
+    dispatch('sync_board', {username, expires, board, pending, notice});
   }
 
   function start(name, until, board) {
@@ -161,10 +161,19 @@ window.KuStore = (() => {
     }
     cache(board);
     for (const op of operations) remove(opKey(op));
+    const transfers = operations.filter(op => (op.kind === 'move' || op.kind === 'clone') &&
+      !errors.some(error => error.key === op.key));
     if (list === selected) {
       selected = board.active?.id;
       remember(identity, {username, expires, selected});
-      show(board);
+      const last = transfers.at(-1);
+      const target = last && board.lists.find(item => item.id === last.value);
+      show(board, target ? `${last.kind === 'move' ? 'Moved' : 'Cloned'} to ${target.name}.` : null);
+    }
+    // The response only contains the source. Refresh previously opened destinations for offline use.
+    for (const target of new Set(transfers.map(op => op.value))) {
+      if (stamp !== generation || !valid()) return;
+      if (target !== selected && cached(target)) await deliver(target, [], stamp);
     }
   }
 

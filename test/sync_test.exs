@@ -87,6 +87,85 @@ defmodule KuToDo.SyncTest do
     assert [%{done: false}] = Tasks.workspace(ctx.user).tasks
   end
 
+  test "clone and move include the checklist, resolve local ids and tolerate retries", ctx do
+    {:ok, target} = Tasks.create_list(ctx.user, "Second")
+    task = op("add", nil, "Trip")
+    id = task["key"]
+    step = op("step", id, "Tickets")
+    base = ["Bus", [step["key"]]]
+    clone = Map.put(op("clone", id, target), "base", base)
+    move = Map.put(op("move", id, target), "base", base)
+
+    edits = [
+      task,
+      step,
+      op("done", step["key"], true),
+      op("done", id, true),
+      op("starred", id, true),
+      Map.put(op("note", id, "Bus"), "base", ""),
+      clone
+    ]
+
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    [original] = Tasks.workspace(ctx.user, ctx.list).tasks
+    [copy] = Tasks.workspace(ctx.user, target).tasks
+
+    assert %{title: "Trip", note: "Bus", done: true, subtasks: [%{title: "Tickets", done: true}]} =
+             copy
+
+    refute copy.id == original.id
+    refute hd(copy.subtasks).id == hd(original.subtasks).id
+    Tasks.edit(ctx.user, target, {:save_note, copy.id, "Train"})
+
+    assert [] = Sync.push(ctx.user, ctx.list, [move, move])
+    assert [] = Tasks.workspace(ctx.user, ctx.list).tasks
+    assert [^original, %{note: "Train"}] = Tasks.workspace(ctx.user, target).tasks
+    assert [%{id: ^id}, _] = Tasks.workspace(ctx.user, target, :sync).tasks
+  end
+
+  test "transfers require current access to both lists and a top-level task", ctx do
+    {:ok, member} = Accounts.register("member", Base.encode64(:crypto.strong_rand_bytes(18)))
+    target = Tasks.workspace(member).active.id
+    Tasks.edit(ctx.user, ctx.list, {:add, "Trip"})
+    [task] = Tasks.workspace(ctx.user).tasks
+    Tasks.edit(ctx.user, ctx.list, {:add_subtask, task.id, "Ticket"})
+    [%{subtasks: [step]}] = Tasks.workspace(ctx.user).tasks
+
+    for kind <- [:move, :clone] do
+      assert {:error, _} = Tasks.edit(ctx.user, ctx.list, {kind, task.id, target})
+      assert {:error, _} = Tasks.edit(member, ctx.list, {kind, task.id, target})
+      assert {:error, _} = Tasks.edit(ctx.user, ctx.list, {kind, task.id, ctx.list})
+    end
+
+    Tasks.edit(ctx.user, ctx.list, {:share, "member"})
+    Tasks.edit(ctx.user, ctx.list, {:assign, task.id, "owner"})
+    Tasks.edit(ctx.user, ctx.list, {:star_task, task.id})
+    assert {:error, _} = Tasks.edit(member, ctx.list, {:move, step.id, target})
+    assert {:error, _} = Tasks.edit(member, target, {:clone, task.id, ctx.list})
+    assert {:ok, _} = Tasks.edit(member, ctx.list, {:move, task.id, target})
+    assert [%{assignee: nil, subtasks: [^step]}] = Tasks.workspace(member, target).tasks
+    Tasks.edit(member, target, {:share, "owner"})
+    assert [%{starred: false}] = Tasks.workspace(ctx.user, target).tasks
+    Tasks.edit(member, target, {:assign, task.id, "member"})
+    assert {:ok, _} = Tasks.edit(ctx.user, target, {:clone, task.id, ctx.list})
+    assert [%{assignee: "member"}] = Tasks.workspace(ctx.user, ctx.list).tasks
+  end
+
+  test "pending transfers reject unseen notes and new subtasks", ctx do
+    {:ok, target} = Tasks.create_list(ctx.user, "Second")
+    Tasks.edit(ctx.user, ctx.list, {:add, "Trip"})
+    [task] = Tasks.workspace(ctx.user).tasks
+    Tasks.edit(ctx.user, ctx.list, {:save_note, task.id, "Changed"})
+    clone = Map.put(op("clone", task.id, target), "base", ["", []])
+    assert [_] = Sync.push(ctx.user, ctx.list, [clone])
+    Tasks.edit(ctx.user, ctx.list, {:add_subtask, task.id, "New"})
+    move = Map.put(op("move", task.id, target), "base", ["Changed", []])
+    assert [_] = Sync.push(ctx.user, ctx.list, [move])
+    assert [] = Tasks.workspace(ctx.user, target).tasks
+    assert [%{note: "Changed", subtasks: [_]}] = Tasks.workspace(ctx.user, ctx.list).tasks
+  end
+
   test "sync requires a live session, matching identity and custom request header", ctx do
     token = Accounts.start_session(ctx.user)
 
