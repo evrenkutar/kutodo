@@ -27,10 +27,18 @@
   [role=alert] { @apply mt-2 text-sm text-red-700; }
 }
 
+/* Absorb a repeat tap on the container instead of activating a newly exposed control. */
+@keyframes guard-opening {
+  from, to { pointer-events: none; }
+}
 @layer components {
   .account { @apply ml-auto flex min-w-10 items-center gap-2 p-1 text-sm font-medium tracking-normal text-muted hover:bg-white; }
   .avatar { @apply grid size-8 shrink-0 place-items-center rounded-full bg-mint text-sm font-bold text-pine uppercase ring-1 ring-pine/15; }
   dialog { @apply fixed inset-0 m-auto max-h-[85dvh] w-sm max-w-[calc(100%-2rem)] overflow-y-auto rounded-3xl bg-white p-6 text-ink shadow-xl backdrop:bg-ink/40; }
+  /* Guard the card again when its contents arrive and the dialog recenters. */
+  dialog[open] > *, .task-card[open][aria-busy=false], .settings, .danger {
+    animation: guard-opening 300ms;
+  }
   dialog h2 { @apply mt-0 mb-1; }
   dialog form { @apply mt-4 flex-col; }
   dialog small { @apply text-muted; }
@@ -69,6 +77,7 @@
       padding-bottom: max(1rem, env(safe-area-inset-bottom));
       padding-left: max(1rem, env(safe-area-inset-left));
     }
+    .sidebar[data-drawer=open] > * { animation: guard-opening 300ms; }
     body:has(.backdrop) { overflow: hidden; }
     body:has(.backdrop) :is(header, main) { interactivity: inert; }
   }

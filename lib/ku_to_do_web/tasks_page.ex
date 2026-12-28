@@ -16,6 +16,7 @@ defmodule KuToDoWeb.TasksPage do
   state :drawer_open, :boolean, default: false
   state :settings, :string, default: "closed"
   state :draft, :string, default: ""
+  state :card_request, :integer, default: 0
   state :step, :string, default: ""
   state :note, :string, default: ""
   state :note_saved, :boolean, default: false
@@ -112,7 +113,7 @@ defmodule KuToDoWeb.TasksPage do
         </div>
       </dialog>
       {%if @board.active}
-        <dialog class="task-card" $ref="task_card" aria-labelledby="task-heading">
+        <dialog class="task-card" $ref="task_card" aria-labelledby="task-heading" aria-busy={if(@board.detail, do: "false", else: "true")}>
           <div class="sticky top-0 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-2">
             <span class="truncate text-sm font-semibold text-muted">{@board.active.name}</span>
             <button class="link" $click="close_dialog">Close</button>
@@ -195,6 +196,8 @@ defmodule KuToDoWeb.TasksPage do
                 {/if}
               </div>
             </div>
+          {%else}
+            <h2 id="task-heading" class="p-5 text-base text-muted" aria-live="polite">Loading task…</h2>
           {/if}
         </dialog>
       {/if}
@@ -329,7 +332,7 @@ defmodule KuToDoWeb.TasksPage do
                     {%for task <- tasks}
                       <li class="task-row">
                         <input type="checkbox" aria-label={task.title} checked={task.done} $change={command: :toggle, params: %{list_id: @board.active.id, id: task.id}} />
-                        <button class="task-title" aria-haspopup="dialog" $click={command: :open_task, params: %{list_id: @board.active.id, card_id: task.id}}>
+                        <button class="task-title" aria-haspopup="dialog" $click={:open_task, list_id: @board.active.id, card_id: task.id}>
                           <span>{task.title}</span>
                           {%if task.assignee}
                             <span title={"Assigned to " <> task.assignee}>
@@ -399,18 +402,37 @@ defmodule KuToDoWeb.TasksPage do
     component
   end
 
-  def action(:task_card, %{operation: :open_task, board: board}, component) do
+  def action(:open_task, %{list_id: list, card_id: id}, component) do
     JS.element(:task_card) |> JS.call(:showModal, [])
+    request = component.state.card_request + 1
 
-    put_state(component,
-      board: board,
+    component
+    |> put_state(
+      card_request: request,
+      board: Map.put(component.state.board, :detail, nil),
       step: "",
-      note: board.detail.note,
+      note: "",
       note_saved: false,
       removing: false,
       error: "",
       notice: ""
     )
+    |> put_command(:open_task, list_id: list, card_id: id, request: request)
+  end
+
+  def action(:task_loaded, %{request: request, board: board}, component) do
+    # A slow response can arrive after Escape, closing, or opening another card.
+    cond do
+      request != component.state.card_request or not JS.get(JS.element(:task_card), :open) ->
+        component
+
+      board.detail ->
+        put_state(component, board: board, note: board.detail.note)
+
+      true ->
+        action(:close_dialog, %{}, component)
+        |> put_state(board: board, error: "Task unavailable.")
+    end
   end
 
   def action(:task_card, params, component) do
@@ -438,6 +460,7 @@ defmodule KuToDoWeb.TasksPage do
     JS.exec("document.querySelector('dialog[open]')?.close()")
 
     put_state(component,
+      card_request: component.state.card_request + 1,
       board: Map.put(component.state.board, :detail, nil),
       removing: false,
       notice: "",
@@ -553,7 +576,13 @@ defmodule KuToDoWeb.TasksPage do
         end
 
       user
-      when name in [:open_task, :add_subtask, :assign, :save_note, :toggle, :delete] and
+      when name == :open_task and is_integer(params.request) and is_integer(params.card_id) and
+             is_integer(params.list_id) ->
+        board = load_board(user.id, params.list_id, params.card_id)
+        put_action(server, :task_loaded, request: params.request, board: board)
+
+      user
+      when name in [:add_subtask, :assign, :save_note, :toggle, :delete] and
              is_integer(params.card_id) and is_integer(params.list_id) ->
         error =
           case perform(user.id, name, params) do
@@ -627,8 +656,6 @@ defmodule KuToDoWeb.TasksPage do
 
   defp perform(user, :icon, %{list_id: list, icon: icon}),
     do: Tasks.edit(user, list, {:icon, icon})
-
-  defp perform(_, :open_task, %{list_id: list}), do: {:ok, list}
 
   defp perform(user, :save_note, %{list_id: list, card_id: id, event: %{"note" => note}}),
     do: Tasks.edit(user, list, {:save_note, id, note})
