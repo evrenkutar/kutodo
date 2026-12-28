@@ -45,6 +45,10 @@ defmodule KuToDoWeb.PullToRefresh do
         dy < 0 or dx > dy or JS.get(:window, :scrollY) > 0 ->
           cancel.()
 
+        dy < 8 ->
+          # Preserve the browser's click for a tap with slight finger movement.
+          :ok
+
         true ->
           if JS.get(event, :cancelable), do: JS.call(event, :preventDefault, [])
 

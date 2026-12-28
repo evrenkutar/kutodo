@@ -20,6 +20,7 @@ defmodule KuToDoWeb.Layout do
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="stylesheet" href="/app.css" />
         <script src="/storage.js"></script>
+        <script src="/task-card.js"></script>
         <script defer src="/profile.js"></script>
         <script defer src="/import.js"></script>
         <Runtime />

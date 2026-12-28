@@ -70,10 +70,9 @@ defmodule KuToDoWeb.TasksPage do
           <Avatar username={@username} picture={@picture} />
           <span class="hidden truncate sm:inline">{@username}</span>
         </button>
-        <button class="link" disabled={@offline} $click="sign_out">Sign out</button>
       {/if}
     </header>
-    {%if @sync_status != ""}<p class="mb-3 text-sm text-muted" aria-live="polite" id="sync-status">{@sync_status}</p>{/if}
+    <p class="mb-1 min-h-5 text-sm text-muted" aria-live="polite" id="sync-status">{@sync_status}</p>
     {%if @issues != []}
       <section role="alert" class="mb-4 space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm">
         <strong>Some changes could not sync</strong>
@@ -130,16 +129,21 @@ defmodule KuToDoWeb.TasksPage do
           <button class="link" $click="close_dialog">Cancel</button>
           {%if @picture != ""}<button disabled={@offline} class="link text-red-700" $click={command: :remove_picture}>Remove picture</button>{/if}
         </div>
+        <div class="mt-3 border-t border-stone-200 pt-3">
+          {%if @error != ""}<p role="alert">{@error}</p>{/if}
+          <button disabled={@offline} class="link w-full disabled:opacity-50" $click="sign_out">Sign out</button>
+        </div>
       </dialog>
       {%if @board.active}
         <dialog class="task-card" $ref="task_card" aria-labelledby="task-heading" aria-busy={if(@board.detail, do: "false", else: "true")}>
           <div class="sticky top-0 flex items-center justify-between gap-3 border-b border-stone-200 bg-white px-5 py-2">
             <span class="truncate text-sm font-semibold text-muted">{@board.active.name}</span>
-            <button class="link" $click="close_dialog">Close</button>
+            <form method="dialog" class="mt-0"><button class="link" $click="close_dialog">Close</button></form>
           </div>
+          <h2 id="task-heading" class="px-5 pt-5 text-2xl wrap-anywhere">{if(@board.detail, do: @board.detail.title, else: "")}</h2>
+          <p class="task-loading p-5 text-muted" aria-live="polite">Loading task…</p>
           {%if @board.detail}
-            <div class="space-y-5 p-5">
-              <h2 id="task-heading" class="text-2xl wrap-anywhere">{@board.detail.title}</h2>
+            <div class="task-detail space-y-5 p-5">
               {%if @error != ""}<p role="alert">{@error}</p>{/if}
               {%if @board.active.shared}
                 <fieldset>
@@ -215,8 +219,6 @@ defmodule KuToDoWeb.TasksPage do
                 {/if}
               </div>
             </div>
-          {%else}
-            <h2 id="task-heading" class="p-5 text-base text-muted" aria-live="polite">Loading task…</h2>
           {/if}
         </dialog>
       {/if}
@@ -351,7 +353,7 @@ defmodule KuToDoWeb.TasksPage do
                     {%for task <- tasks}
                       <li class="task-row flex-wrap">
                         <input type="checkbox" aria-label={task.title} checked={task.done} $change={:queue, kind: "done", id: task.id, value: !task.done} />
-                        <button class="task-title" aria-haspopup="dialog" $click={:open_task, card_id: task.id}>
+                        <button class="task-title" aria-haspopup="dialog" data-task-id={task.id}>
                           <span>{task.title}</span>
                           {%if task.assignee}
                             <span title={"Assigned to " <> task.assignee}>
@@ -418,6 +420,7 @@ defmodule KuToDoWeb.TasksPage do
     KuToDoWeb.PullToRefresh.install()
     state = component.state
     JS.call(:KuStore, :start, [state.username, state.expires, state.board])
+    JS.call(:KuTaskCard, :mount, [])
     component
   end
 
@@ -442,24 +445,37 @@ defmodule KuToDoWeb.TasksPage do
 
   def action(:edit_profile, _, component) do
     JS.element(:profile) |> JS.call(:showModal, [])
-    component
+    put_state(component, error: "")
   end
 
   def action(:open_task, %{card_id: id}, component) do
+    dialog = JS.element(:task_card)
     board = component.state.board
-    task = LocalTasks.find(board.tasks, id)
-    JS.element(:task_card) |> JS.call(:showModal, [])
 
-    put_state(component,
-      board: %{board | detail: task},
-      step: "",
-      note: task.note,
-      note_base: task.note,
-      note_saved: false,
-      removing: false,
-      error: "",
-      notice: ""
-    )
+    # A click can arrive before the page is mounted. Ignore a dismissed or superseded card.
+    if dialog && JS.get(dialog, :open) &&
+         JS.call(dialog, :getAttribute, ["data-opening"]) == to_string(id) do
+      JS.call(dialog, :removeAttribute, ["data-opening"])
+
+      case LocalTasks.find(board.tasks, id) do
+        nil ->
+          action(:close_dialog, %{}, component)
+
+        task ->
+          put_state(component,
+            board: %{board | detail: task},
+            step: "",
+            note: task.note,
+            note_base: task.note,
+            note_saved: false,
+            removing: false,
+            error: "",
+            notice: ""
+          )
+      end
+    else
+      component
+    end
   end
 
   def action(:queue, params, component) do

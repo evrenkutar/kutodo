@@ -35,7 +35,8 @@ On mobile, scroll to the top of the list and pull down until you see **Release t
 - As the owner, select **List settings → Clean up completed items → Delete completed items** to permanently delete checked tasks and subtasks for everyone on that list. Open subtasks of deleted parents become top-level tasks.
 - Select the star beside the list heading or a task to move it to the top of your sidebar or task list. Stars are personal. Select the star again to clear it.
 - As the list owner, choose an icon in **List settings** or select **No icon** to clear it. Everyone with access sees the icon.
-- Select your initial or photo beside **Sign out** to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
+- Select your initial or photo in the header to upload, replace or remove a profile picture. Choose a JPEG, PNG or WebP up to 10 MB, check the square preview and select **Save picture**. Only the 96 × 96 thumbnail is stored.
+- To sign out, select your initial or photo, then **Sign out** at the bottom of the card.
 - On a shared list, open the task card and choose a member under **Assign to**. Select the thumbnail beside the task star to reopen the card, then choose another member or **Unassign**. Owners and members can change assignments. Removing a member clears their assignments on that list.
 
 ## Import Microsoft To Do lists
