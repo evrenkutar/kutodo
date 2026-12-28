@@ -142,18 +142,11 @@ defmodule KuToDoWeb.TasksPage do
           </div>
           <nav aria-label="Lists">
             {%for list <- @board.lists}
-              <div class="list-row">
-                <button aria-current={if(list.id == @board.active.id, do: "true", else: "false")} $click={command: :select, params: %{list_id: list.id}}>
-                  {%if list.icon != ""}<span aria-hidden="true">{list.icon}</span>{/if}
-                  <span class="min-w-0 flex-1">{list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small></span>
-                  {%if list.starred}<span class="favorite" aria-label="Starred">★</span>{/if}
-                </button>
-                <button class="pin" aria-label={"Pin list " <> list.name} aria-pressed={if(list.pinned, do: "true", else: "false")} title={if(list.pinned, do: "Unpin list", else: "Pin to top")} $click={command: :pin_list, params: %{list_id: list.id, pinned: !list.pinned}}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 3l7 7-2 2-1.5-.5-4 4 .5 3-1.5 1.5L4 11.5 5.5 10l3 .5 4-4L12 5zM8 16l-5 5" />
-                  </svg>
-                </button>
-              </div>
+              <button aria-current={if(list.id == @board.active.id, do: "true", else: "false")} $click={command: :select, params: %{list_id: list.id}}>
+                {%if list.icon != ""}<span aria-hidden="true">{list.icon}</span>{/if}
+                <span class="min-w-0 flex-1">{list.name} <small>{if(list.shared, do: "Shared", else: "Private")}</small></span>
+                {%if list.starred}<span class="favorite" aria-label="Starred">★</span>{/if}
+              </button>
             {/for}
           </nav>
           <form class="new-list" $submit={command: :create_list}>
@@ -404,10 +397,6 @@ defmodule KuToDoWeb.TasksPage do
     |> put_state(picture: params.picture, board: params.board)
   end
 
-  def action(:pins_updated, %{lists: lists}, component) do
-    put_state(component, board: Map.put(component.state.board, :lists, lists))
-  end
-
   def action(:toggle_sidebar, _, component),
     do: put_state(component, sidebar_open: !component.state.sidebar_open)
 
@@ -487,15 +476,6 @@ defmodule KuToDoWeb.TasksPage do
     case current_user(server) do
       nil ->
         command(:logout, %{}, server)
-
-      user when name == :pin_list ->
-        with %{list_id: id, pinned: pinned} <- params,
-             {:ok, _} <- Tasks.edit(user.id, id, {:pin_list, pinned}) do
-          put_action(server, :pins_updated, lists: Tasks.lists_for(user.id))
-        else
-          _ ->
-            display(server, user, get_session(server, :selected), error: "Could not update pin.")
-        end
 
       user when name in [:save_picture, :remove_picture] ->
         result =

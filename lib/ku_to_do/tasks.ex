@@ -23,7 +23,28 @@ defmodule KuToDo.Tasks do
   def workspace(user_id, selected \\ nil) when is_integer(user_id) do
     {:ok, result} =
       Repo.transact(fn ->
-        lists = lists_for(user_id)
+        sql = """
+        SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
+               EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
+        FROM lists l JOIN users u ON u.id = l.owner_id
+        LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?
+        WHERE l.owner_id = ? OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?)
+        ORDER BY starred DESC, l.id
+        """
+
+        lists =
+          for [id, name, icon, owner, owner_id, starred, shared] <-
+                Repo.query!(sql, [user_id, user_id, user_id]).rows do
+            %{
+              id: id,
+              name: name,
+              icon: icon,
+              owner: owner,
+              mine: user_id == owner_id,
+              shared: shared == 1,
+              starred: starred == 1
+            }
+          end
 
         # Only fetch data for a list from the authorized result, never the supplied ID directly.
         case Enum.find(lists, &(&1.id == selected)) || List.first(lists) do
@@ -45,32 +66,6 @@ defmodule KuToDo.Tasks do
       end)
 
     result
-  end
-
-  def lists_for(user_id) when is_integer(user_id) do
-    sql = """
-    SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
-           p.id, EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
-    FROM lists l JOIN users u ON u.id = l.owner_id
-    LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?1
-    LEFT JOIN list_pins p ON p.list_id = l.id AND p.user_id = ?1
-    WHERE l.owner_id = ?1 OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?1)
-    ORDER BY p.id DESC NULLS LAST, starred DESC, l.id
-    """
-
-    for [id, name, icon, owner, owner_id, starred, pin, shared] <-
-          Repo.query!(sql, [user_id]).rows do
-      %{
-        id: id,
-        name: name,
-        icon: icon,
-        owner: owner,
-        mine: user_id == owner_id,
-        shared: shared == 1,
-        pinned: not is_nil(pin),
-        starred: starred == 1
-      }
-    end
   end
 
   defp members(list_id) do
@@ -159,20 +154,6 @@ defmodule KuToDo.Tasks do
         _ -> @denied
       end
     end
-  end
-
-  defp apply_change(list_id, {:pin_list, true}, _, user_id) do
-    Repo.query!("INSERT INTO list_pins (user_id, list_id) VALUES (?, ?) ON CONFLICT DO NOTHING", [
-      user_id,
-      list_id
-    ])
-
-    {:ok, list_id}
-  end
-
-  defp apply_change(list_id, {:pin_list, false}, _, user_id) do
-    Repo.query!("DELETE FROM list_pins WHERE user_id = ? AND list_id = ?", [user_id, list_id])
-    {:ok, list_id}
   end
 
   defp apply_change(list_id, :star_list, _, user_id) do
