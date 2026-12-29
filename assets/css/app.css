@@ -135,11 +135,11 @@
   .danger { @apply bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800; }
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
-  .tasks { @apply mt-3 divide-y divide-stone-200; }
+  .tasks { @apply mt-3 space-y-2; }
   .task-row { @apply flex items-center gap-x-1 py-2; }
   /* Skip offscreen row layout when showModal makes the board inert. */
   .tasks > .task-row {
-    @apply py-0;
+    @apply rounded-xl border border-stone-200 bg-white py-0 pr-1 pl-3 shadow-sm transition-colors hover:border-pine/40 focus-within:border-pine sm:pr-2 sm:pl-4;
     content-visibility: auto;
     contain-intrinsic-block-size: auto 3.75rem;
   }
