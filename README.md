@@ -2,9 +2,17 @@
 
 A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQLite.
 
-For native apps, see the [mobile JSON API](MOBILE_API.md) for authentication, shared lists, offline sync and profile pictures.
+## Native iPhone and iPad app
 
-## Install on iPhone
+Open [ios/KuToDo.xcodeproj](ios/KuToDo.xcodeproj) in Xcode 27.1 on a Mac. Select **KuToDo**, choose an iOS 27 or later simulator and press **Run**. For a physical device, select your team in **Signing & Capabilities** and use a bundle identifier registered to your team.
+
+Sign in with an existing account on `https://kutodo.app`, or enter the HTTPS origin of your deployment of the [mobile API](MOBILE_API.md). Open a list online to cache it. Tap a task to edit its note, assign it, manage subtasks, move it or clone it. Swipe left on a list to star it. Tap **Edit** to reorder lists within a group. Pull down to refresh. Tap your avatar for appearance, picture and sign-out options.
+
+You can edit cached tasks and reorder lists offline. KuToDo stores the session in Keychain and saves snapshots and pending edits separately per server and user on the device. Reopen the app online to sync, signing in to the same account if prompted. Shared content may be visible offline until the next access check. Copy any rejected note text from **Review sync issues** before dismissing it. Finish syncing and resolve issues before signing out. Use the web app for Microsoft To Do imports.
+
+Run `swift test --package-path ios` with Swift 6.4 or later for the portable core tests. With the server dependencies and assets installed, run `MIX_ENV=prod mix run --no-start ios/integration.exs` for the Swift client round trip against a temporary SQLite database and a loopback server.
+
+## Install the web app on iPhone
 
 1. Open [kutodo.app](https://kutodo.app/) in Safari and tap **Share**. Depending on your toolbar, open the page menu first.
 2. Tap **Add to Home Screen**. If it's missing, scroll down to **Edit Actions** and add it.

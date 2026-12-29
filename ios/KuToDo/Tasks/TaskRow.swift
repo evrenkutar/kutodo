@@ -1,0 +1,51 @@
+import SwiftUI
+
+struct TaskRow: View {
+    let task: Todo
+    let list: Int
+    let pictures: [String: String]
+    @Binding var selection: ItemID?
+    @Environment(Store.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 4) {
+                CheckButton(task: task, list: list)
+                Button { selection = task.id } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.title).strikethrough(task.done)
+                        if !task.note.isEmpty {
+                            Text(task.note).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+                        }
+                        if let person = task.assignee {
+                            HStack {
+                                Avatar(name: person, key: pictures[person] ?? "")
+                                Text(person).font(.caption)
+                            }
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    store.edit(.starred(task.id, !task.starred), in: list)
+                } label: {
+                    Label(task.starred ? "Unstar task" : "Star task", systemImage: task.starred ? "star.fill" : "star")
+                        .labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityHint(task.title)
+            }
+            ForEach(task.steps) { step in
+                HStack {
+                    CheckButton(task: step, list: list)
+                    Text(step.title).strikethrough(step.done).font(.subheadline)
+                }
+                .padding(.leading, 32)
+            }
+        }
+    }
+}
