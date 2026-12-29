@@ -445,7 +445,7 @@ defmodule KuToDoWeb.TasksPage do
                           {if(task.starred, do: "★", else: "☆")}
                         </button>
                         {%if task.note && task.note != ""}
-                          <span class="min-w-0 basis-full pr-3 pb-3 pl-8 text-sm whitespace-pre-wrap text-muted wrap-anywhere">{task.note}</span>
+                          <span class="min-w-0 basis-full pr-3 pb-1 pl-8 text-sm leading-4 whitespace-pre-wrap text-muted wrap-anywhere">{task.note}</span>
                         {/if}
                         {%if task.subtasks != []}
                           <ul class="subtasks mt-0 min-w-0 basis-full pl-8" aria-label={"Subtasks of " <> task.title}>
