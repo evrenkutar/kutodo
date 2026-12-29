@@ -20,6 +20,7 @@ defmodule KuToDoWeb.TasksPage do
   state :draft, :string, default: ""
   state :expires, :integer, default: 0
   state :offline, :boolean, default: false
+  state :night_mode, :string, default: "Auto"
   state :sync_status, :string, default: ""
   state :issues, :list, default: []
   state :step, :string, default: ""
@@ -73,7 +74,7 @@ defmodule KuToDoWeb.TasksPage do
       {/if}
       <img src="/favicon.svg" alt="" width="36" height="36" /> KuToDo
       {%if @username != ""}
-        <button disabled={@offline} class="account" aria-label="Edit profile picture" title={"Edit profile picture: " <> @username} aria-haspopup="dialog" $click="edit_profile">
+        <button class="account" aria-label="Preferences" title={"Preferences: " <> @username} aria-haspopup="dialog" $click="open_preferences">
           <Avatar username={@username} picture={@picture} />
           <span class="hidden truncate sm:inline">{@username}</span>
         </button>
@@ -118,7 +119,20 @@ defmodule KuToDoWeb.TasksPage do
         <form method="dialog"><button class="link dismiss" $click={action: :close_dialog, delay: 1}>Cancel</button></form>
       </dialog>
       <dialog id="profile" $ref="profile" aria-labelledby="profile-heading">
-        <h2 id="profile-heading">Profile picture</h2>
+        <div class="flex items-center justify-between">
+          <h2 id="profile-heading">Preferences</h2>
+          <form method="dialog" class="mt-0"><button class="link dismiss" $click={action: :close_dialog, delay: 1}>Close</button></form>
+        </div>
+        <fieldset class="my-4 border-b border-stone-200 pb-4">
+          <legend class="font-semibold">Night mode</legend>
+          <div class="my-2 grid grid-cols-3 gap-1 rounded-2xl bg-paper p-1">
+            {%for mode <- ["Auto", "On", "Off"]}
+              <button class="min-h-11 text-sm font-semibold aria-pressed:bg-pine aria-pressed:text-white" aria-pressed={if(@night_mode == mode, do: "true", else: "false")} $click={:night_mode, mode: mode}>{mode}</button>
+            {/for}
+          </div>
+          <small>Auto follows your device’s appearance.</small>
+        </fieldset>
+        <h3 class="font-semibold">Profile picture</h3>
         <form method="post" $submit={:request, operation: :save_picture}>
           <div class="preview">
             <Avatar username={@username} picture={@picture} />
@@ -126,14 +140,13 @@ defmodule KuToDoWeb.TasksPage do
           </div>
           <strong class="text-center wrap-anywhere">{@username}</strong>
           <label for="photo">Choose a picture</label>
-          <input id="photo" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="formats" />
+          <input disabled={@offline} id="photo" type="file" accept="image/jpeg,image/png,image/webp" required aria-describedby="formats" />
           <small id="formats">JPEG, PNG or WebP up to 10 MB. People on lists shared with you can see your picture.</small>
           <input type="hidden" name="pixels" />
           <p role="alert" hidden></p>
           <button class="add disabled:opacity-50" type="submit" disabled>Save picture</button>
         </form>
-        <div class="mt-2 flex justify-between">
-          <form method="dialog" class="mt-0"><button class="link dismiss" $click={action: :close_dialog, delay: 1}>Cancel</button></form>
+        <div class="mt-2 flex justify-end">
           {%if @picture != ""}<button disabled={@offline} class="link text-red-700" $click={:request, operation: :remove_picture}>Remove picture</button>{/if}
         </div>
         <div class="mt-3 border-t border-stone-200 pt-3">
@@ -528,9 +541,14 @@ defmodule KuToDoWeb.TasksPage do
     component
   end
 
-  def action(:edit_profile, _, component) do
+  def action(:open_preferences, _, component) do
     JS.element(:profile) |> JS.call(:showModal, [])
-    put_state(component, error: "")
+    put_state(component, error: "", night_mode: JS.call(:KuTheme, :get, []))
+  end
+
+  def action(:night_mode, %{mode: mode}, component) do
+    JS.call(:KuTheme, :set, [mode])
+    put_state(component, :night_mode, mode)
   end
 
   def action(:turn_page, %{done: done, page: page}, component) do

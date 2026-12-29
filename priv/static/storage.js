@@ -1,3 +1,31 @@
+// Apply the device preference before the first paint, including offline launches.
+window.KuTheme = (() => {
+  const key = 'kutodo-night-mode';
+  const device = matchMedia('(prefers-color-scheme: dark)');
+  let mode = 'Auto';
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === 'On' || saved === 'Off') mode = saved;
+  } catch { /* Storage is optional. */ }
+
+  function apply() {
+    const dark = mode === 'On' || (mode === 'Auto' && device.matches);
+    document.documentElement.toggleAttribute('data-night', dark);
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#101b18' : '#f6f7ef';
+  }
+
+  device.addEventListener('change', apply);
+  apply();
+  return {
+    get: () => mode,
+    set(value) {
+      mode = value;
+      apply();
+      try { localStorage.setItem(key, mode); } catch { /* Use the current tab only. */ }
+    }
+  };
+})();
+
 // Browser boundary for Hologram: synchronous durable writes, reconnect and delivery.
 // Keep confirmed snapshots separate from the outbox. A lost HTTP response must never
 // lose an edit, and a second tab must never overwrite another tab's pending writes.

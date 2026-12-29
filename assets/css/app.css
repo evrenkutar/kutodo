@@ -10,6 +10,24 @@
 }
 
 @layer base {
+  html[data-night] {
+    color-scheme: dark;
+    --color-paper: #101b18;
+    --color-white: #1c2b26;
+    --color-ink: #edf6ee;
+    --color-muted: #adc2b8;
+    --color-pine: #98dfbc;
+    --color-mint: #29493b;
+    --color-stone-200: #384c43;
+    --color-stone-300: #60766b;
+    --color-emerald-800: #b6f2d4;
+    --color-amber-50: #40341f;
+    --color-amber-600: #ffc764;
+    --color-red-50: #47282a;
+    --color-red-700: #ffa7a3;
+    --color-red-800: #ffc3bf;
+  }
+  html[data-night] body { background-image: radial-gradient(#25362f 1px, transparent 1px); }
   html:has(.workspace) { overscroll-behavior-y: none; }
   body {
     background-image: radial-gradient(#dde1d5 1px, transparent 1px);
@@ -70,6 +88,7 @@
   .workspace { @apply flex items-start gap-6; }
   .menu-toggle { @apply size-10 shrink-0 place-items-center border border-stone-200 bg-white text-pine hover:bg-mint; }
   .backdrop { @apply fixed inset-0 z-10 rounded-none bg-ink/40 md:hidden; }
+  html[data-night] .backdrop, html[data-night] dialog::backdrop { background: #0009; }
   .sidebar {
     @apply fixed inset-y-0 left-0 z-20 w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto bg-white p-4 shadow-lg;
     @apply md:sticky md:top-4 md:z-auto md:max-h-[calc(100dvh-2rem)] md:w-60 md:shrink-0 md:rounded-3xl md:border md:border-stone-200 md:shadow-pine/5;
@@ -101,6 +120,7 @@
   .star { @apply grid size-10 shrink-0 place-items-center text-2xl leading-none text-muted hover:bg-amber-50; }
   .star[aria-pressed=true], .favorite { @apply text-amber-600; }
   nav [aria-current=true] .favorite { @apply text-amber-300; }
+  html[data-night] nav [aria-current=true] .favorite { color: #674500; }
   .icons { @apply mb-3 flex flex-wrap gap-1; }
   .icons legend { @apply mb-1 font-semibold; }
   .icons button { @apply size-10 border border-transparent text-xl hover:bg-white; }

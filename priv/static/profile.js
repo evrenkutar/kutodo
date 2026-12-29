@@ -8,7 +8,7 @@ function resetPreview(form) {
 
 document.addEventListener("close", ({ target }) => {
   if (target.id !== "profile") return;
-  const form = target.querySelector("form");
+  const form = target.querySelector('form[method="post"]');
   form.reset();
   resetPreview(form);
 }, true);
