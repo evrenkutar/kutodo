@@ -135,15 +135,15 @@
   .danger { @apply bg-red-700 px-3 py-2 font-semibold text-white hover:bg-red-800; }
   .empty { @apply py-10 text-center; }
   .empty svg { @apply mx-auto; }
-  .tasks { @apply mt-3 space-y-2; }
+  .tasks { @apply mt-2 space-y-1; }
   .task-row { @apply flex items-center gap-x-1 py-2; }
   /* Skip offscreen row layout when showModal makes the board inert. */
   .tasks > .task-row {
     @apply rounded-xl border border-stone-200 bg-white py-0 pr-1 pl-3 shadow-sm transition-colors hover:border-pine/40 focus-within:border-pine sm:pr-2 sm:pl-4;
     content-visibility: auto;
-    contain-intrinsic-block-size: auto 3.75rem;
+    contain-intrinsic-block-size: auto 2.75rem;
   }
-  .task-title { @apply flex min-h-15 min-w-0 flex-1 touch-manipulation items-center justify-between gap-2 px-2 py-3 text-left wrap-anywhere hover:bg-paper active:bg-mint; }
+  .task-title { @apply flex min-h-11 min-w-0 flex-1 touch-manipulation items-center justify-between gap-2 px-2 py-1 text-left wrap-anywhere hover:bg-paper active:bg-mint; }
   input:checked + .task-title > span:first-child { @apply text-muted line-through; }
   .subtasks { @apply mt-2 text-sm; }
   .subtasks .task-row { @apply py-0; }
