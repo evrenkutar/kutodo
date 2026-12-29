@@ -48,7 +48,7 @@ defmodule KuToDo.Tasks do
     result
   end
 
-  defp visible_lists(user_id) do
+  def visible_lists(user_id) when is_integer(user_id) do
     sql = """
     SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
            EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)

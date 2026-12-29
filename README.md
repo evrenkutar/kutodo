@@ -2,6 +2,8 @@
 
 A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQLite.
 
+For native apps, see the [mobile JSON API](MOBILE_API.md) for authentication, shared lists, offline sync and profile pictures.
+
 ## Install on iPhone
 
 1. Open [kutodo.app](https://kutodo.app/) in Safari and tap **Share**. Depending on your toolbar, open the page menu first.

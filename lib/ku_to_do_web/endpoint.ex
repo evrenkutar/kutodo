@@ -17,8 +17,9 @@ defmodule KuToDoWeb.Endpoint do
 
   plug Plug.RequestId
   plug Plug.Head
-  plug Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason
   plug :no_store
+  plug KuToDoWeb.MobileAPI
+  plug Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason
 
   plug Plug.Session,
     store: :cookie,
