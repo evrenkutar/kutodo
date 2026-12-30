@@ -23,23 +23,6 @@ struct ListGroup: View {
                 ForEach(lists) { list in
                     NavigationLink(value: list.id) {
                         HStack {
-                            if lists.count > 1 && editMode?.wrappedValue.isEditing != true {
-                                Image(systemName: "line.3.horizontal")
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(.rect)
-                                    .draggable(ListDrag(group: groupID, id: list.id)) {
-                                        Text(list.name).padding().background(.regularMaterial, in: .rect(cornerRadius: 12))
-                                    }
-                                    .accessibilityLabel("Reorder \(list.name)")
-                            }
-                            if list.icon.isEmpty {
-                                Image(systemName: list.starred ? "star.fill" : "list.bullet")
-                                    .foregroundStyle(.tint)
-                                    .accessibilityHidden(true)
-                            } else {
-                                Text(list.icon)
-                            }
                             Text(list.name)
                             Spacer()
                             if list.shared {
@@ -50,6 +33,16 @@ struct ListGroup: View {
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
                                     .accessibilityLabel("Open tasks")
+                            }
+                            if lists.count > 1 && editMode?.wrappedValue.isEditing != true {
+                                Image(systemName: "line.3.horizontal")
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 44, height: 44)
+                                    .contentShape(.rect)
+                                    .draggable(ListDrag(group: groupID, id: list.id)) {
+                                        Text(list.name).padding().background(.regularMaterial, in: .rect(cornerRadius: 12))
+                                    }
+                                    .accessibilityLabel("Reorder \(list.name)")
                             }
                         }
                     }
