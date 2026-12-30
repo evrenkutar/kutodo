@@ -4,7 +4,12 @@ import Observation
 @MainActor @Observable
 final class Store {
     private(set) var account: Account?
-    private(set) var data = Workspace()
+    private(set) var data = Workspace() {
+        didSet {
+            if oldValue.reminders != data.reminders { remindersChanged?() }
+        }
+    }
+    @ObservationIgnored var remindersChanged: (() -> Void)?
     private(set) var busy = false
     private(set) var offline = false
     private(set) var selection: Int?
@@ -73,6 +78,7 @@ final class Store {
         guard let account else { throw APIError.unauthorized }
         var next = data
         try change(&next)
+        next.reconcileReminders()
         guard next != data else { return }
         try Cache(account).save(next)
         data = next
@@ -91,6 +97,27 @@ final class Store {
             message = error.localizedDescription
             return false
         }
+    }
+
+    func saveDueDate(_ date: String?, reminder: Reminder?, task: Todo, list: Int) throws {
+        guard !signingOut, let account, !account.session.expired,
+              data.catalog.lists.contains(where: { $0.id == list }),
+              let board = data.board(list), board.tasks.contains(where: {
+                  $0 == task || $0.steps.contains(task)
+              }) else { throw APIError.unavailable }
+        try commit { workspace in
+            if date != task.dueDate {
+                workspace.pending.append(Edit(.dueDate(task.id, date), in: list))
+            }
+            workspace.setReminder(reminder, for: task.id, in: list)
+        }
+        if date != task.dueDate { scheduleRefresh() }
+    }
+
+    func snooze(_ id: String) {
+        guard !signingOut, account?.session.expired == false else { return }
+        do { try commit { $0.snooze(id) } }
+        catch { message = error.localizedDescription }
     }
 
     func dismiss(_ issue: SyncIssue) {
@@ -129,6 +156,7 @@ final class Store {
                 let catalog = try await api.catalog()
                 try commit { $0.update(catalog) }
                 var targets = data.destinations
+                targets.formUnion(data.reminders?.map(\.list) ?? [])
                 if let selection, catalog.lists.contains(where: { $0.id == selection }) {
                     targets.insert(selection)
                 }

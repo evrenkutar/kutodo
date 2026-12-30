@@ -24,16 +24,31 @@ struct DueDateButton: View {
     @Environment(Store.self) private var store
     @State private var editing = false
     @State private var selection = Date.now
+    @State private var enabled = false
+    @State private var time = Date.now
+    @State private var saving = false
+    @State private var problem: String?
+
+    private var reminder: Reminder? { store.data.reminder(for: task.id, in: list) }
 
     var body: some View {
         Button {
             selection = task.dueDay ?? .now
+            enabled = reminder != nil
+            time = reminder?.fireDate() ?? Date.now.addingTimeInterval(3600)
+            problem = nil
             editing = true
         } label: {
             if task.dueDate == nil {
                 Label("Set due date", systemImage: "calendar.badge.plus")
             } else {
-                DueDateLabel(task: task)
+                VStack(alignment: .leading, spacing: 4) {
+                    DueDateLabel(task: task)
+                    if let fire = reminder?.fireDate() {
+                        Label(fire.formatted(date: .abbreviated, time: .shortened), systemImage: "bell.fill")
+                            .nunito(.caption1)
+                    }
+                }
             }
         }
         .buttonStyle(.borderless)
@@ -44,6 +59,24 @@ struct DueDateButton: View {
                     Section(task.title) {
                         DatePicker("Due date", selection: $selection, displayedComponents: .date)
                             .datePickerStyle(.graphical)
+                    }
+                    if !task.done {
+                        Section("On this device") {
+                            Toggle("Remind me", isOn: $enabled)
+                            if enabled {
+                                DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                                if let reminder, let fire = reminder.fireDate() {
+                                    if fire <= .now {
+                                        Button("Snooze 10 minutes") {
+                                            store.snooze(reminder.id)
+                                            editing = false
+                                        }
+                                    } else if reminder.snoozedUntil != nil {
+                                        Text("Snoozed until \(fire.formatted(date: .abbreviated, time: .shortened))")
+                                    }
+                                }
+                            }
+                        }
                     }
                     if task.dueDate != nil {
                         Button("Clear due date", role: .destructive) { save(nil) }
@@ -61,12 +94,46 @@ struct DueDateButton: View {
                     }
                 }
             }
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
+            .alert("Could not save", isPresented: Binding(get: { problem != nil }, set: { _ in problem = nil })) {
+                Button("OK") { problem = nil }
+            } message: { Text(problem ?? "") }
         }
     }
 
     private func save(_ date: String?) {
-        if date == task.dueDate || store.edit(.dueDate(task.id, date), in: list) {
-            editing = false
+        saving = true
+        Task {
+            defer { saving = false }
+            do {
+                var alert: Reminder?
+                if let date, enabled, !task.done {
+                    let clock = Calendar.current.dateComponents([.hour, .minute], from: time)
+                    let candidate = Reminder(list: list, item: task.id, title: task.title, day: date,
+                                             hour: clock.hour ?? 0, minute: clock.minute ?? 0)
+                    if let existing = reminder, existing.day == date,
+                       let fire = existing.fireDate(), Calendar.current.isDate(fire, equalTo: time, toGranularity: .minute) {
+                        editing = false
+                        return
+                    }
+                    guard let fire = candidate.fireDate(), fire > .now else {
+                        problem = "Choose a future reminder time or turn off Remind me."
+                        return
+                    }
+                    guard try await ReminderNotifications.shared.authorize() else {
+                        problem = "Allow notifications for KuToDo in Settings or turn off Remind me."
+                        return
+                    }
+                    guard fire > .now else {
+                        problem = "The selected time has passed. Choose a later time."
+                        return
+                    }
+                    alert = candidate
+                }
+                try store.saveDueDate(date, reminder: alert, task: task, list: list)
+                editing = false
+            } catch { problem = error.localizedDescription }
         }
     }
 }

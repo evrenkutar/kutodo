@@ -6,6 +6,8 @@ struct Workspace: Codable, Equatable, Sendable {
     var pending: [Edit] = []
     var issues: [SyncIssue] = []
     var destinations: Set<Int> = []
+    // Absent in snapshots saved before local reminders were introduced.
+    var reminders: [Reminder]?
 
     var lists: [TodoList] {
         var result = catalog.lists

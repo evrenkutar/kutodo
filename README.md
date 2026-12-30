@@ -6,6 +6,8 @@ A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQL
 
 On the web or in the iOS app, open a task and choose **Due date** to set, change or clear its date. You can also set dates for individual subtasks. Dates are shared with list members and can be edited offline. An unfinished item shows **Overdue** starting the day after its due date in your local time zone.
 
+On iOS, turn on **Remind me** in **Due date**, choose a local time and tap **Save**. Allow notifications when prompted. Expand the notification and choose **Snooze 10 minutes** to get another alert without changing the due date. Reminders work offline and are private to your account on this device. When a shared date changes, the reminder follows it after sync. Completing the item, clearing its date or signing out cancels the reminder.
+
 ## Native iPhone and iPad app
 
 Open [ios/KuToDo.xcodeproj](ios/KuToDo.xcodeproj) in Xcode 27.1 on a Mac. Select **KuToDo**, choose an iOS 27 or later simulator and press **Run**. For a physical device, select your team in **Signing & Capabilities** and use a bundle identifier registered to your team.

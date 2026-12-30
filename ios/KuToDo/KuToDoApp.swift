@@ -3,11 +3,14 @@ import SwiftUI
 @main
 struct KuToDoApp: App {
     @Environment(\.scenePhase) private var phase
-    @State private var store = Store(vault: Keychain())
+    @State private var store: Store
     @AppStorage("appearance") private var appearance = "system"
 
     init() {
         Nunito.register()
+        let store = Store(vault: Keychain())
+        _store = State(initialValue: store)
+        ReminderNotifications.shared.install(store)
     }
 
     var body: some Scene {
@@ -23,7 +26,10 @@ struct KuToDoApp: App {
             .environment(store)
             .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
             .task(id: phase) {
-                if phase == .active { await store.refresh() }
+                if phase == .active {
+                    ReminderNotifications.shared.refresh()
+                    await store.refresh()
+                }
             }
         }
     }
