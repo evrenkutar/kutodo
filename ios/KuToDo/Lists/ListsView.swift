@@ -4,6 +4,7 @@ struct ListsView: View {
     let user: User
     @Environment(Store.self) private var store
     @State private var selected: Int?
+    @State private var editMode: EditMode = .inactive
     @State private var showProfile = false
     @State private var creating = false
     @State private var name = ""
@@ -11,11 +12,12 @@ struct ListsView: View {
     var body: some View {
         let lists = store.data.lists
         NavigationSplitView {
-            List(selection: $selected) {
+            List(selection: editMode.isEditing ? nil : $selected) {
                 SyncStatus()
                 ListGroup(title: "Starred", lists: lists.filter(\.starred))
                 ListGroup(title: "Lists", lists: lists.filter { !$0.starred })
             }
+            .environment(\.editMode, $editMode)
             .paperBackground()
             .navigationTitle("KuToDo")
             .navigationBarTitleDisplayMode(.inline)
@@ -37,7 +39,13 @@ struct ListsView: View {
                             Button("Cancel", role: .cancel) { name = "" }
                         }
                 }
-                ToolbarItem { EditButton() }
+                ToolbarItem {
+                    Button(editMode.isEditing ? "Done" : "Reorder and star lists",
+                           systemImage: editMode.isEditing ? "checkmark" : "arrow.up.arrow.down") {
+                        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+                    }
+                    .labelStyle(.iconOnly)
+                }
             }
             .sheet(isPresented: $showProfile) { ProfileView() }
         } detail: {
