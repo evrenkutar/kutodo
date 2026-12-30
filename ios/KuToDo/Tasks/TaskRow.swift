@@ -8,6 +8,7 @@ struct TaskRow: View {
     @Environment(Store.self) private var store
 
     var body: some View {
+        let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 4) {
                 CheckButton(task: task, list: list)
@@ -47,5 +48,14 @@ struct TaskRow: View {
                 .padding(.leading, 32)
             }
         }
+        .padding(4)
+        .background {
+            card.fill(Color(uiColor: .secondarySystemGroupedBackground))
+                .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+        }
+        .overlay { card.strokeBorder(.separator.opacity(0.5), lineWidth: 1).allowsHitTesting(false) }
+        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
     }
 }
