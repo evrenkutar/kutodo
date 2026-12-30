@@ -25,15 +25,16 @@ import Testing
 }
 
 @Test func shoppingReplayAndRevocation() throws {
-    let list = TodoList(id: 1, name: "Shopping", icon: "", shared: true, starred: false)
+    let list = TodoList(id: 1, name: "Groceries", icon: "🛒", shared: true, starred: false)
     let board = Board(list: list, members: [], pictures: [:], tasks: [], errors: [])
     var state = Workspace(catalog: Catalog(lists: [list]), boards: [1: board])
+    state.setShoppingList(true, in: 1)
     state.trackShopping(true, in: 1)
     let add = Edit(.add("Tea"), in: 1)
     let done = Edit(.done(.key(add.key), true), in: 1)
     state.pending = [add, done]
     var restored = try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(state))
-    #expect(restored.shoppingLists == [1])
+    #expect(restored.tracksShopping(1))
     let task = try #require(restored.board(1)?.tasks.first)
     #expect(task.createdAt != nil && task.createdAt == add.occurredAt)
     #expect(task.doneAt != nil && task.doneAt == done.occurredAt)
@@ -41,5 +42,25 @@ import Testing
     restored.pending.append(Edit(.done(task.id, false), in: 1))
     #expect(restored.board(1)?.tasks.first?.doneAt == nil)
     restored.update(Catalog())
-    #expect(restored.shoppingLists?.isEmpty == true)
+    #expect(!restored.isShoppingList(1))
+}
+
+@Test func shoppingRequiresExplicitDesignation() {
+    let cart = TodoList(id: 1, name: "Shopping", icon: "🛒", shared: true, starred: false)
+    let plain = TodoList(id: 2, name: "Food", icon: "", shared: false, starred: false)
+    var state = Workspace(catalog: Catalog(lists: [cart, plain]))
+    state.trackShopping(true, in: 1)
+    #expect(!state.isShoppingList(1))
+    #expect(!state.tracksShopping(1))
+
+    state.setShoppingList(true, in: 2)
+    #expect(state.isShoppingList(2))
+    #expect(!state.tracksShopping(2))
+    state.trackShopping(true, in: 2)
+    #expect(state.tracksShopping(2))
+    state.setShoppingList(false, in: 2)
+    #expect(!state.isShoppingList(2))
+    #expect(!state.tracksShopping(2))
+    state.setShoppingList(true, in: 2)
+    #expect(!state.tracksShopping(2))
 }

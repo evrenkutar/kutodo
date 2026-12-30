@@ -16,12 +16,22 @@ struct ListSettings: View {
                 SyncStatus()
                 if let board = store.data.boards[listID] {
                     Section {
-                        Toggle("Track shopping habits", isOn: Binding(
-                            get: { store.data.shoppingLists?.contains(listID) == true },
-                            set: { store.trackShopping($0, in: listID) }
+                        Toggle("Shopping list", isOn: Binding(
+                            get: { store.data.isShoppingList(listID) },
+                            set: { store.setShoppingList($0, in: listID) }
                         ))
+                        if store.data.isShoppingList(listID) {
+                            Toggle("Track shopping habits", isOn: Binding(
+                                get: { store.data.tracksShopping(listID) },
+                                set: { store.trackShopping($0, in: listID) }
+                            ))
+                        }
                     } footer: {
-                        Text("Estimate your next shopping day on this device using completed items from everyone on this list. Clearing completed items removes their history.")
+                        if store.data.isShoppingList(listID) {
+                            Text("Estimate your next shopping day on this device using completed items from everyone on this list. Clearing completed items removes their history.")
+                        } else {
+                            Text("Mark this as a shopping list on this device to see habit tracking options.")
+                        }
                     }
                     Group {
                         Section("List") {

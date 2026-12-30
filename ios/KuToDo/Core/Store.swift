@@ -99,6 +99,12 @@ final class Store {
         }
     }
 
+    func setShoppingList(_ enabled: Bool, in list: Int) {
+        guard !signingOut, account?.session.expired == false else { return }
+        do { try commit { $0.setShoppingList(enabled, in: list) } }
+        catch { message = error.localizedDescription }
+    }
+
     func trackShopping(_ enabled: Bool, in list: Int) {
         guard !signingOut, account?.session.expired == false else { return }
         do { try commit { $0.trackShopping(enabled, in: list) } }

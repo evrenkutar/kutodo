@@ -8,13 +8,27 @@ struct Workspace: Codable, Equatable, Sendable {
     var destinations: Set<Int> = []
     // Absent in snapshots saved before local reminders were introduced.
     var reminders: [Reminder]?
-    var shoppingLists: Set<Int>?
+    // Only explicitly designated shopping lists have an entry. The value is the tracking opt-in.
+    private(set) var shoppingTracking: [Int: Bool]?
+
+    func isShoppingList(_ id: Int) -> Bool {
+        shoppingTracking?[id] != nil
+    }
+
+    func tracksShopping(_ id: Int) -> Bool {
+        shoppingTracking?[id] == true
+    }
+
+    mutating func setShoppingList(_ enabled: Bool, in list: Int) {
+        guard catalog.lists.contains(where: { $0.id == list }) else { return }
+        var settings = shoppingTracking ?? [:]
+        settings[list] = enabled ? tracksShopping(list) : nil
+        shoppingTracking = settings
+    }
 
     mutating func trackShopping(_ enabled: Bool, in list: Int) {
-        guard catalog.lists.contains(where: { $0.id == list }) else { return }
-        var tracked = shoppingLists ?? []
-        if enabled { tracked.insert(list) } else { tracked.remove(list) }
-        shoppingLists = tracked
+        guard isShoppingList(list) else { return }
+        shoppingTracking?[list] = enabled
     }
 
     var lists: [TodoList] {
@@ -79,7 +93,7 @@ struct Workspace: Codable, Equatable, Sendable {
     mutating func remove(_ id: Int) {
         catalog.lists.removeAll { $0.id == id }
         boards[id] = nil
-        shoppingLists?.remove(id)
+        shoppingTracking?[id] = nil
         destinations.remove(id)
         for edit in pending where edit.list == id {
             issues.append(SyncIssue(edit, message: "List unavailable. This edit could not be synced."))
