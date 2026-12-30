@@ -40,7 +40,8 @@ struct ListGroup: View {
                         .swipeActions { ListStar(list: list) }
                     }
                 }
-                .onMove(perform: editMode?.wrappedValue.isEditing == true ? move : nil)
+                .onMove(perform: move)
+                .moveDisabled(editMode?.wrappedValue.isEditing != true)
             } header: { Text(title) }
         }
     }
