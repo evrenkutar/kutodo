@@ -7,7 +7,7 @@ Keep project rules above `<!-- hologram-start -->` so framework updates can repl
 - Use Hologram for pages, components and browser actions. Phoenix hosts the endpoint. Check `deps/hologram/llms-full.txt` for the installed version before using a new framework feature.
 - Use Ecto with SQLite for persistence. Put migrations in `priv/repo/migrations` and follow existing ExUnit tests. The Hologram PostgreSQL data layer, entity migrations and database test cases below do not apply to KuToDo.
 - Use Tailwind utilities in templates and `assets/css/app.css` for shared styles. Check the mobile drawer at 360px, touch gestures and keyboard access when changing controls.
-- Use SwiftUI for the native app in `ios/KuToDo`. Keep the web and iOS palettes aligned: cream `#E9E1CC`, sage `#C2C0A2` and olive `#9A9F78`. Check contrast in light and dark modes.
+- Use SwiftUI for the native app in `ios/KuToDo`. Keep the web and iOS palettes aligned: cream `#F5F5D5`, tan `#C7B793`, sage `#A3B68A`, moss `#5C724A` and forest `#354A2F`. Check contrast in light and dark modes.
 
 ## Access and offline edits
 
