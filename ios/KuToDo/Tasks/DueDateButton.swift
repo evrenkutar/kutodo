@@ -10,7 +10,7 @@ struct DueDateLabel: View {
                     let overdue = task.isOverdue(at: context.date)
                     let date = day.formatted(date: .abbreviated, time: .omitted)
                     Label(overdue ? "Overdue · \(date)" : "Due \(date)", systemImage: "calendar")
-                        .font(.caption.weight(overdue ? .semibold : .regular))
+                        .nunito(.caption1, weight: overdue ? 600 : 400)
                         .foregroundStyle(overdue ? Color.red : Color.secondary)
                 }
             }

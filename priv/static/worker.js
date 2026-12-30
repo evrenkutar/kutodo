@@ -1,7 +1,7 @@
 // Cache only an anonymous boot document and its static dependencies. Never store
 // authenticated HTML, command responses, photos, or task data in Cache Storage.
 const shell = 'kutodo-shell-' + location.search;
-const assets = ['/app.css', '/storage.js', '/import.js', '/profile.js', '/favicon.svg',
+const assets = ['/app.css', '/fonts/Nunito.ttf', '/storage.js', '/import.js', '/profile.js', '/favicon.svg',
   '/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
 
 async function installShell() {

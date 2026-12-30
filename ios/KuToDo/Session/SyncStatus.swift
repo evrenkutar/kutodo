@@ -10,7 +10,7 @@ struct SyncStatus: View {
                 VStack(alignment: .leading) {
                     Label(store.offline ? "Offline · Retry" : "Syncing", systemImage: store.offline ? "wifi.slash" : "arrow.triangle.2.circlepath")
                     if !store.data.pending.isEmpty {
-                        Text("Pending edits: \(store.data.pending.count)").font(.caption)
+                        Text("Pending edits: \(store.data.pending.count)").nunito(.caption1)
                     }
                 }
             }

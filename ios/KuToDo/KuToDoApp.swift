@@ -6,6 +6,10 @@ struct KuToDoApp: App {
     @State private var store = Store(vault: Keychain())
     @AppStorage("appearance") private var appearance = "system"
 
+    init() {
+        Nunito.register()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {
@@ -15,6 +19,7 @@ struct KuToDoApp: App {
                     SignInView()
                 }
             }
+            .nunito(.body)
             .environment(store)
             .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
             .task(id: phase) {

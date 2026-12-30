@@ -10,7 +10,7 @@ struct StepRow: View {
             CheckButton(task: step, list: list)
             VStack(alignment: .leading, spacing: 4) {
                 Text(step.title).strikethrough(step.done)
-                DueDateButton(task: step, list: list).font(.subheadline)
+                DueDateButton(task: step, list: list).nunito(.subheadline)
             }
         }
         .swipeActions(allowsFullSwipe: false) {

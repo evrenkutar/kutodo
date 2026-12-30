@@ -18,8 +18,8 @@ struct ProfileView: View {
                         HStack {
                             Avatar(name: user.username, key: user.picture)
                             VStack(alignment: .leading) {
-                                Text(user.username).font(.headline)
-                                Text(account.origin.absoluteString).font(.footnote)
+                                Text(user.username).nunito(.headline)
+                                Text(account.origin.absoluteString).nunito(.footnote)
                             }
                         }
                         PhotosPicker("Choose picture", selection: $selected, matching: .images)

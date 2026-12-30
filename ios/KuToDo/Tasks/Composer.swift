@@ -25,7 +25,7 @@ struct Composer: View {
                     .disabled(!valid)
             }
             if trimmed.count > 200 {
-                Text("Use up to 200 characters.").font(.caption).foregroundStyle(.red)
+                Text("Use up to 200 characters.").nunito(.caption1).foregroundStyle(.red)
             }
         }
         .padding(.horizontal)

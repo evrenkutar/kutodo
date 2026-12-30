@@ -13,7 +13,7 @@ struct Avatar: View {
             if let photo {
                 Image(decorative: photo, scale: 1).resizable()
             } else {
-                Text(name.prefix(1).uppercased()).font(.caption.bold())
+                Text(name.prefix(1).uppercased()).nunito(.caption1, weight: 700)
             }
         }
         .frame(width: size, height: size)

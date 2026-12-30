@@ -15,7 +15,7 @@ struct TaskView: View {
                 Section {
                     HStack {
                         CheckButton(task: task, list: list)
-                        Text(task.title).font(.headline)
+                        Text(task.title).nunito(.headline)
                     }
                     DueDateButton(task: task, list: list)
                     if board.members.count > 1 {

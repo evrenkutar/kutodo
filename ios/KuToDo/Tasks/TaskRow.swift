@@ -17,12 +17,12 @@ struct TaskRow: View {
                         Text(task.title).strikethrough(task.done)
                         DueDateLabel(task: task)
                         if !task.note.isEmpty {
-                            Text(task.note).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
+                            Text(task.note).nunito(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                         }
                         if let person = task.assignee {
                             HStack {
                                 Avatar(name: person, key: pictures[person] ?? "")
-                                Text(person).font(.caption)
+                                Text(person).nunito(.caption1)
                             }
                         }
                     }
@@ -45,7 +45,7 @@ struct TaskRow: View {
                 HStack {
                     CheckButton(task: step, list: list)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(step.title).strikethrough(step.done).font(.subheadline)
+                        Text(step.title).strikethrough(step.done).nunito(.subheadline)
                         DueDateLabel(task: step)
                     }
                 }

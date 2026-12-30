@@ -1,7 +1,15 @@
 @import "tailwindcss" source(none);
 @source "../../lib/ku_to_do_web";
 
+@font-face {
+  font-family: Nunito;
+  src: url('/fonts/Nunito.ttf') format('truetype');
+  font-weight: 200 1000;
+  font-display: swap;
+}
+
 @theme {
+  --font-sans: Nunito, ui-sans-serif, system-ui, sans-serif;
   --color-paper: #f5f5d5;
   --color-mint: #c7b793;
   --color-olive: #a3b68a;

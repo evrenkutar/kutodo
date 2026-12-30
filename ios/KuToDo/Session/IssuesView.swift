@@ -12,11 +12,11 @@ struct IssuesView: View {
                     if let draft = issue.draft {
                         if let board = store.data.boards[issue.list],
                            let task = board.tasks.first(where: { $0.id == issue.task }) {
-                            Text("\(board.list.name) / \(task.title)").font(.headline)
-                            Text("Server note").font(.caption)
+                            Text("\(board.list.name) / \(task.title)").nunito(.headline)
+                            Text("Server note").nunito(.caption1)
                             Text(task.note).textSelection(.enabled)
                         }
-                        Text("Your draft").font(.caption)
+                        Text("Your draft").nunito(.caption1)
                         Text(draft).textSelection(.enabled)
                         ShareLink(item: draft)
                     }

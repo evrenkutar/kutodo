@@ -16,7 +16,7 @@ struct NoteSection: View {
                     Text("This note changed while you were editing.").foregroundStyle(.secondary)
                     Text(task.note).textSelection(.enabled)
                 }
-                Text("\(draft.count) / 4,000").font(.caption)
+                Text("\(draft.count) / 4,000").nunito(.caption1)
                 Button("Save note", action: save).disabled(draft.count > 4000)
                 Button("Cancel", role: .cancel) { self.base = nil }
             } else {

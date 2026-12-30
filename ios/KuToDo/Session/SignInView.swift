@@ -13,7 +13,7 @@ struct SignInView: View {
                     .font(.largeTitle.scaled(by: 2))
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
-                Text("KuToDo").font(.largeTitle.bold())
+                Text("KuToDo").nunito(.largeTitle, weight: 700)
                 VStack(spacing: 16) {
                     TextField("Username", text: $name).textContentType(.username)
                     Divider()
@@ -39,7 +39,7 @@ struct SignInView: View {
                         .multilineTextAlignment(.trailing)
                         .keyboardType(.URL)
                 }
-                .font(.footnote)
+                .nunito(.footnote)
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
