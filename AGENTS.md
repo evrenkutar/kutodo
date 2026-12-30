@@ -7,11 +7,14 @@ Keep project rules above `<!-- hologram-start -->` so framework updates can repl
 - Use Hologram for pages, components and browser actions. Phoenix hosts the endpoint. Check `deps/hologram/llms-full.txt` for the installed version before using a new framework feature.
 - Use Ecto with SQLite for persistence. Put migrations in `priv/repo/migrations` and follow existing ExUnit tests. The Hologram PostgreSQL data layer, entity migrations and database test cases below do not apply to KuToDo.
 - Use Tailwind utilities in templates and `assets/css/app.css` for shared styles. Check the mobile drawer at 360px, touch gestures and keyboard access when changing controls.
+- Use SwiftUI for the native app in `ios/KuToDo`. Keep the web and iOS palettes aligned: cream `#E9E1CC`, sage `#C2C0A2` and olive `#9A9F78`. Check contrast in light and dark modes.
 
 ## Access and offline edits
 
 - Check current list membership on the server for every read and write, including queued edits. For moves and clones, check both lists. All members are admins, including members other than the creator.
 - Scope stars and sidebar order to the account. Sort starred and unstarred lists separately. Treat task content and notes as shared list data.
+- Share due dates across list members. Store each task or subtask's `due_date` as a nullable `YYYY-MM-DD` calendar day. Mark an unfinished item overdue only when its date precedes the viewer's local day. Recheck at midnight and on resume, including offline.
+- Keep web and iOS edits consistent with `MOBILE_API.md`. For `set_due_date`, send the date in `value` or an empty string to clear it. Support older cached tasks without `due_date`.
 - For offline edits, trace the full path through `tasks_page.ex`, `local_tasks.ex`, `priv/static/storage.js`, `sync.ex` and `tasks.ex`. Apply edits immediately, replay pending edits in order after reload and make server retries safe after a lost acknowledgement.
 - Keep snapshots and pending edits isolated by account. Check sign-out cleanup and revoked access. Preserve unsynced note text when reporting conflicts.
 
@@ -19,6 +22,7 @@ Keep project rules above `<!-- hologram-start -->` so framework updates can repl
 
 - Run `mix format --check-formatted` and `mix test` for Elixir changes. Build production CSS with `MIX_ENV=prod mix assets.deploy` for style or template changes.
 - Exercise client actions in a browser. For sync changes, test offline edits, reload, reconnect and retry. For schema changes, migrate, roll back and reapply on a disposable SQLite database.
+- Run `swift test --package-path ios` for iOS core changes and build the app in Xcode for SwiftUI changes. For shared task fields, verify offline replay on both clients and update `MOBILE_API.md` when the wire format changes.
 - Update `README.md` when changing user workflows, offline support or setup.
 
 <!-- hologram-start -->

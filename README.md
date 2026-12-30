@@ -2,6 +2,10 @@
 
 A multiuser to-do app built with Elixir, Phoenix, Hologram, Tailwind CSS and SQLite.
 
+## Due dates
+
+On the web or in the iOS app, open a task and choose **Due date** to set, change or clear its date. You can also set dates for individual subtasks. Dates are shared with list members and can be edited offline. An unfinished item shows **Overdue** starting the day after its due date in your local time zone.
+
 ## Native iPhone and iPad app
 
 Open [ios/KuToDo.xcodeproj](ios/KuToDo.xcodeproj) in Xcode 27.1 on a Mac. Select **KuToDo**, choose an iOS 27 or later simulator and press **Run**. For a physical device, select your team in **Signing & Capabilities** and use a bundle identifier registered to your team.

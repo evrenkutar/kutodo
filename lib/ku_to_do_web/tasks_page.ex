@@ -4,7 +4,7 @@ defmodule KuToDoWeb.TasksPage do
   use Hologram.JS
 
   alias KuToDo.{Accounts, MicrosoftToDo, ProfilePictures, Tasks}
-  alias KuToDoWeb.{Avatar, InstallGuide, LocalTasks}
+  alias KuToDoWeb.{Avatar, DueDate, InstallGuide, LocalTasks}
 
   route "/"
   layout KuToDoWeb.Layout
@@ -24,6 +24,7 @@ defmodule KuToDoWeb.TasksPage do
   state :sync_status, :string, default: ""
   state :issues, :list, default: []
   state :step, :string, default: ""
+  state :today, :string, default: ""
   state :note, :string, default: ""
   state :note_base, :string, default: ""
   state :editing_note, :boolean, default: false
@@ -165,6 +166,7 @@ defmodule KuToDoWeb.TasksPage do
           {%if @board.detail}
             <div class="task-detail space-y-5 p-5">
               {%if @error != ""}<p role="alert">{@error}</p>{/if}
+              <DueDate task={@board.detail} today={@today} edit={true} />
               {%if @board.active.shared or @board.detail.assignee != nil}
                 <fieldset>
                   <legend class="mb-2 text-sm font-semibold">Assign to</legend>
@@ -198,7 +200,7 @@ defmodule KuToDoWeb.TasksPage do
                     {%if steps != [] and !(checked and @hidden_done[@board.detail.id])}
                       <ul aria-label={"Subtasks of " <> @board.detail.title}>
                         {%for step <- steps}
-                          <li class="task-row">
+                          <li class="task-row flex-wrap">
                             <label>
                               <input type="checkbox" checked={step.done} $change={:queue, kind: "done", parent: @board.detail.id, id: step.id, value: !step.done} />
                               <span>{step.title}</span>
@@ -206,6 +208,12 @@ defmodule KuToDoWeb.TasksPage do
                             <button class="delete" title="Delete subtask" aria-label={"Delete subtask " <> step.title} $click={:queue, kind: "delete", parent: @board.detail.id, id: step.id, value: []}>
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6" /></svg>
                             </button>
+                            <details class="mb-2 min-w-0 basis-full pl-7">
+                              <summary class="cursor-pointer py-1 font-medium text-pine">
+                                {%if step[:due_date]}<DueDate task={step} today={@today} />{%else}Set due date{/if}
+                              </summary>
+                              <DueDate task={step} today={@today} edit={true} parent={@board.detail.id} />
+                            </details>
                           </li>
                         {/for}
                       </ul>
@@ -444,6 +452,9 @@ defmodule KuToDoWeb.TasksPage do
                         <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={:queue, kind: "starred", id: task.id, value: !task.starred}>
                           {if(task.starred, do: "★", else: "☆")}
                         </button>
+                        {%if task[:due_date]}
+                          <div class="basis-full pb-1 pl-8"><DueDate task={task} today={@today} /></div>
+                        {/if}
                         {%if task.note && task.note != ""}
                           <span class="min-w-0 basis-full pr-3 pb-1 pl-8 text-sm leading-4 whitespace-pre-wrap text-muted wrap-anywhere">{task.note}</span>
                         {/if}
@@ -456,6 +467,9 @@ defmodule KuToDoWeb.TasksPage do
                                     <input type="checkbox" checked={step.done} $change={:queue, kind: "done", parent: task.id, id: step.id, value: !step.done} />
                                     <span>{step.title}</span>
                                   </label>
+                                  {%if step[:due_date]}
+                                    <div class="pl-7"><DueDate task={step} today={@today} /></div>
+                                  {/if}
                                 </li>
                               {/for}
                             {/for}
@@ -582,6 +596,7 @@ defmodule KuToDoWeb.TasksPage do
 
     value =
       case kind do
+        "set_due_date" -> params[:value] || params.event.value
         "note" -> params[:value] || params.event["note"]
         name when name in ["move", "clone"] -> String.to_integer(params.event["destination"])
         "delete" when is_nil(parent) -> LocalTasks.children(board.detail)
@@ -666,6 +681,7 @@ defmodule KuToDoWeb.TasksPage do
 
   def action(:sync_status, params, component) do
     put_state(component,
+      today: params.today,
       offline: params.offline,
       sync_status: params.status,
       issues: params.issues

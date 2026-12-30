@@ -79,7 +79,10 @@ window.KuStore = (() => {
     let text = offline ? 'Offline' : '';
     if (pending) text = offline ? `Offline · ${pending} waiting to sync` : 'Syncing…';
     if (limited) text += (text ? ' · ' : '') + 'Device storage limited. Keep this tab open until synced.';
-    const params = {offline, status: text, issues: issues()};
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(n => String(n).padStart(2, '0')).join('-');
+    const params = {offline, status: text, issues: issues(), today};
     const next = JSON.stringify(params);
     if (lastStatus !== next) dispatch('sync_status', params);
     lastStatus = next;
@@ -256,9 +259,13 @@ window.KuStore = (() => {
     }
     if (event.key?.startsWith(scope() + 'edit:') || event.key?.startsWith(scope() + 'issue:')) status();
   });
+  document.addEventListener('visibilitychange', () => {
+    if (username && !document.hidden) status();
+  });
   setInterval(() => {
     if (username && expires * 1000 <= Date.now()) location.reload();
     else if (username && !document.hidden && navigator.onLine) refresh();
+    else if (username && !document.hidden) status();
   }, 60000);
   addEventListener('beforeunload', event => {
     if (edits().some(op => temporary.has(opKey(op)))) event.preventDefault();

@@ -56,6 +56,7 @@ defmodule KuToDoWeb.LocalTasks do
         done: false,
         starred: false,
         assignee: nil,
+        due_date: nil,
         note: "",
         subtasks: []
       }
@@ -115,6 +116,9 @@ defmodule KuToDoWeb.LocalTasks do
     child = %{op | parent: nil, kind: if(op.kind == "step", do: "add", else: op.kind)}
     %{task | subtasks: update(task.subtasks, child)}
   end
+
+  defp change(task, %{kind: "set_due_date", value: date}),
+    do: Map.put(task, :due_date, if(date != "", do: date))
 
   defp change(task, %{kind: "note", value: note}), do: %{task | note: note}
 
