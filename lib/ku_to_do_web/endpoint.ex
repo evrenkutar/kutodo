@@ -8,6 +8,7 @@ defmodule KuToDoWeb.Endpoint do
     from: :kutodo,
     only: ~w(
       app.css fonts profile.js import.js storage.js task-card.js worker.js
+      licenses
       favicon.ico favicon.svg kutodo-horizontal-light.svg kutodo-horizontal-dark.svg
       manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png
     )
@@ -22,11 +23,14 @@ defmodule KuToDoWeb.Endpoint do
   plug KuToDoWeb.MobileAPI
   plug Plug.Parsers, parsers: [:urlencoded, :multipart, :json], json_decoder: Jason
 
+  @secure_cookie Application.compile_env(:kutodo, :secure_cookie, false)
   plug Plug.Session,
     store: :cookie,
     key: "_kutodo",
     signing_salt: "kutodo-session",
     max_age: Accounts.session_lifetime(),
+    http_only: true,
+    secure: @secure_cookie,
     same_site: "Lax"
 
   plug :sync
@@ -78,6 +82,13 @@ defmodule KuToDoWeb.Endpoint do
   end
 
   defp profile_picture(conn, _opts), do: conn
-  defp no_store(conn, _opts), do: put_resp_header(conn, "cache-control", "no-store")
+
+  defp no_store(conn, _opts) do
+    conn
+    |> put_resp_header("cache-control", "no-store")
+    |> put_resp_header("referrer-policy", "no-referrer")
+    |> put_resp_header("x-content-type-options", "nosniff")
+  end
+
   defp not_found(conn, _opts), do: send_resp(conn, 404, "Not found")
 end

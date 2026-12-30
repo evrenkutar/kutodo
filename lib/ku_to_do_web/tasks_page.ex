@@ -102,12 +102,15 @@ defmodule KuToDoWeb.TasksPage do
           {%if @error != ""}<p role="alert">{@error}</p>{/if}
           <button disabled={@offline} class="add" type="submit">Sign in</button>
         </form>
+        <p>Use a trusted device. Lists and notes are saved in this browser for offline use.</p>
+        <KuToDoWeb.LegalLinks />
         <InstallGuide />
       </main>
     {%else}
       <dialog id="import-lists" $ref="import_lists" aria-labelledby="import-heading">
         <h2 id="import-heading">Import from Microsoft To Do</h2>
         <p class="mt-2 text-sm text-muted">Import open and completed tasks into private lists. Checklist steps become subtasks. Reimport the same files to group previously imported steps. Duplicate titles are skipped within each list or parent task.</p>
+        <p class="mt-2 text-sm">Only import data you have permission to use. List names, tasks, status, importance and checklist data go to this server. KuToDo is independent of Microsoft.</p>
         <form method="post" $submit={:request, operation: :import_lists}>
           <label for="exports" class="font-semibold">Choose JSON files</label>
           <input id="exports" type="file" accept=".json,application/json" multiple required />
@@ -153,6 +156,7 @@ defmodule KuToDoWeb.TasksPage do
         <div class="mt-3 border-t border-stone-200 pt-3">
           {%if @error != ""}<p role="alert">{@error}</p>{/if}
           <button disabled={@offline} class="link w-full disabled:opacity-50" $click="sign_out">Sign out</button>
+          <KuToDoWeb.LegalLinks />
         </div>
       </dialog>
       {%if @board.active}

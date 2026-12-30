@@ -1,0 +1,20 @@
+name: Distribution notices
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: '28'
+          elixir-version: '1.19'
+      - run: mix local.hex --force && mix local.rebar --force
+      - run: mix deps.get --check-locked
+      - run: elixir scripts/inventory.exs --check
+      - run: mix assets.deploy
+      - run: HOLOGRAM_START=1 DATABASE_PATH="$RUNNER_TEMP/notices.db" mix run scripts/check_notices.exs

@@ -24,10 +24,14 @@ defmodule KuToDo.Accounts do
         hash = Argon2.hash_pwd_salt(password)
 
         Repo.transact(fn ->
-          sql =
-            "INSERT INTO users (username, password_hash) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING id"
+          # Offline queues are scoped by username and may outlive the account.
+          sql = """
+          INSERT INTO users (username, password_hash)
+          SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM retired_usernames WHERE digest = ?)
+          ON CONFLICT DO NOTHING RETURNING id
+          """
 
-          case Repo.query!(sql, [username, hash]).rows do
+          case Repo.query!(sql, [username, hash, :crypto.hash(:sha256, username)]).rows do
             [[id]] ->
               Repo.query!("INSERT INTO lists (owner_id, name) VALUES (?, 'My tasks')", [id])
               {:ok, id}
@@ -41,9 +45,12 @@ defmodule KuToDo.Accounts do
 
   def sign_in(name, password) do
     query = "SELECT id, password_hash FROM users WHERE username = ?"
+    username = normalize(name)
 
     with true <- valid_password?(password),
-         [[id, hash]] <- Repo.query!(query, [normalize(name)]).rows,
+         true <- byte_size(username) in 3..32,
+         true <- KuToDo.LoginLimit.allow?(username),
+         [[id, hash]] <- Repo.query!(query, [username]).rows,
          true <- Argon2.verify_pass(password, hash) do
       {:ok, id}
     else

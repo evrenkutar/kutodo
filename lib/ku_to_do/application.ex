@@ -15,6 +15,7 @@ defmodule KuToDo.Application do
       {Phoenix.PubSub, name: KuToDo.PubSub},
       KuToDo.Repo,
       {Ecto.Migrator, repos: [KuToDo.Repo]},
+      KuToDo.LoginLimit,
       KuToDoWeb.Endpoint
     ]
 

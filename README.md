@@ -104,6 +104,12 @@ Use a single instance per database. Passwords are hashed with Argon2id. Use HTTP
 
 For a fresh database, provision accounts on the server with `KuToDo.Accounts.register(username, password)`. Use 3 to 32 letters, numbers or underscores for the username and 12 to 128 characters for the password.
 
+### Before inviting users
+
+Serve production builds over HTTPS, including on your LAN. Production session cookies require a secure connection. Set the public `KUTODO_OPERATOR`, `KUTODO_CONTACT` and `KUTODO_SERVICE_DETAILS` environment values before deployment. Include effective dates, providers, processing locations, safeguards, legal bases, retention and complaint channels in the details. Review `/privacy` and `/terms` while signed out and from iOS Preferences. On iOS these links use the selected server. The default pages describe software behavior, not a reviewed policy for your jurisdiction.
+
+Follow the [release checklist](docs/compliance/release-checklist.md), [account request procedure](docs/compliance/retention-policy.md), [security guide](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
 ## Local development
 
 Use Elixir 1.19.7, Erlang/OTP 28.5.0.9, Make and a C compiler. On Linux, install `inotify-tools` for live reload.

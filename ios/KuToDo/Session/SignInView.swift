@@ -40,6 +40,11 @@ struct SignInView: View {
                         .keyboardType(.URL)
                 }
                 .nunito(.footnote)
+                Text("Use a trusted server and device. Lists and notes are saved for offline use.")
+                    .nunito(.footnote)
+                if let origin = try? API.server(server) {
+                    LegalLinks(origin: origin)
+                }
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -56,6 +61,18 @@ struct SignInView: View {
         Task {
             await store.signIn(server: server, name: name, password: password)
             password = ""
+        }
+    }
+}
+
+struct LegalLinks: View {
+    let origin: URL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Link("Privacy and contact", destination: origin.appending(path: "privacy"))
+            Link("Service terms", destination: origin.appending(path: "terms"))
+            Link("Nunito font license", destination: origin.appending(path: "fonts/Nunito-OFL.txt"))
         }
     }
 }

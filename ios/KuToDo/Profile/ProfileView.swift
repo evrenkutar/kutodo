@@ -33,6 +33,9 @@ struct ProfileView: View {
                         }
                     }
                     .disabled(store.busy || !store.data.pending.isEmpty)
+                    Section("About this server") {
+                        LegalLinks(origin: account.origin)
+                    }
                 }
                 Picker("Appearance", selection: $appearance) {
                     Text("Automatic").tag("system")

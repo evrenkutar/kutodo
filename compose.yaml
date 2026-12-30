@@ -9,6 +9,9 @@ services:
     restart: unless-stopped
     environment:
       - SECRET_KEY_BASE
+      - KUTODO_OPERATOR
+      - KUTODO_CONTACT
+      - KUTODO_SERVICE_DETAILS
     ports:
       - "${BIND_IP:-127.0.0.1}:${PORT:-4000}:4000"
     ulimits:

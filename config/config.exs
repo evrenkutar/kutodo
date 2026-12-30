@@ -9,6 +9,12 @@ config :kutodo, KuToDoWeb.Endpoint,
 
 config :phoenix, :json_library, Jason
 
+config :kutodo, :secure_cookie, config_env() == :prod
+
+config :phoenix,
+       :filter_parameters,
+       ~w(password token authorization cookie note title pixels export_data operations)
+
 config :kutodo, ecto_repos: [KuToDo.Repo]
 config :kutodo, KuToDo.Repo, pool_size: 4, log: false
 
