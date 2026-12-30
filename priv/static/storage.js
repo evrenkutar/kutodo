@@ -162,6 +162,7 @@ window.KuStore = (() => {
 
   function enqueue(name, op) {
     if (!valid() || name !== username || op.list !== selected) return false;
+    if (['add', 'step', 'done'].includes(op.kind)) op.occurred_at = Math.floor(Date.now() / 1000);
     op.order = Math.max(Date.now(), (edits().at(-1)?.order || 0) + 1);
     if (!write(opKey(op), op)) {
       if (!navigator.onLine || failed || shell) { status(); return false; }

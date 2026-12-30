@@ -22,6 +22,8 @@ List fields: `id`, `name`, `icon`, `owner` (username), `mine`, `shared`, `starre
 
 Tasks contain `id`, `title`, `done`, `starred`, `assignee` (username or null), `due_date` (shared calendar date in `YYYY-MM-DD` format or null), `note` and `subtasks`. Subtasks have the same fields except `subtasks`. Preserve ID types: a task or step created through sync uses its creation UUID for that account; other IDs are integers. Use the ID from the signed-in account's snapshot.
 
+Tasks and subtasks also include `created_at` and `done_at` (UTC Unix seconds, null for unknown historical times). Reopening clears `done_at`. Treat missing fields in old snapshots as null. For `add`, `step` and `done`, send an optional positive integer `occurred_at` in Unix seconds captured when queuing the edit. Reuse it on retry. The server uses receipt time for missing, invalid or future values and clamps completion to creation time at the earliest. Cloned and imported items use their insertion time.
+
 ## Ordered edits
 
 `POST /lists/{id}/sync` accepts up to 50 operations per request. For example, create a task and immediately add a note:

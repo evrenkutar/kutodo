@@ -6,6 +6,8 @@ struct Todo: Identifiable, Codable, Equatable, Sendable {
     var starred = false
     var assignee: String?
     var dueDate: String?
+    var createdAt: Int?
+    var doneAt: Int?
     var note = ""
     // Only top-level tasks include the subtasks field on the wire.
     var subtasks: [Todo]?
@@ -16,6 +18,14 @@ struct Todo: Identifiable, Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id, title, done, starred, assignee, note, subtasks
         case dueDate = "due_date"
+        case createdAt = "created_at"
+        case doneAt = "done_at"
+    }
+
+    mutating func setDone(_ value: Bool, at timestamp: Int?) {
+        guard done != value else { return }
+        done = value
+        doneAt = value ? timestamp.map { max($0, createdAt ?? 0) } : nil
     }
 
     static func dayFormat(in zone: TimeZone = .current) -> Date.ISO8601FormatStyle {

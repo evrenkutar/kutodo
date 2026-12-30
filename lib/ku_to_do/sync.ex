@@ -36,7 +36,17 @@ defmodule KuToDo.Sync do
 
   def run(_, _, _, _), do: @invalid
 
-  defp change(_, _, %{"kind" => "add", "value" => title}), do: {:ok, {:add, title}}
+  defp occurred_at(op) do
+    now = System.system_time(:second)
+
+    case op["occurred_at"] do
+      at when is_integer(at) and at > 0 -> min(at, now)
+      _ -> now
+    end
+  end
+
+  defp change(_, _, %{"kind" => "add", "value" => title} = op),
+    do: {:ok, {:add, title, occurred_at(op)}}
 
   defp change(_, _, %{"kind" => "list_order", "id" => id, "value" => [target, side]})
        when is_integer(id) and is_integer(target) and side in ["before", "after"],
@@ -46,10 +56,10 @@ defmodule KuToDo.Sync do
     with {:ok, id} <- resolve(user, ref) do
       case kind do
         "step" ->
-          {:ok, {:add_subtask, id, value}}
+          {:ok, {:add_subtask, id, value, occurred_at(op)}}
 
         "done" when is_boolean(value) ->
-          {:ok, {:done, id, value}}
+          {:ok, {:done, id, value, occurred_at(op)}}
 
         "set_due_date" when is_binary(value) ->
           {:ok, {:set_due_date, id, value}}

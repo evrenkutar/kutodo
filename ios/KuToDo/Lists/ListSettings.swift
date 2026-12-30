@@ -15,6 +15,14 @@ struct ListSettings: View {
             Form {
                 SyncStatus()
                 if let board = store.data.boards[listID] {
+                    Section {
+                        Toggle("Track shopping habits", isOn: Binding(
+                            get: { store.data.shoppingLists?.contains(listID) == true },
+                            set: { store.trackShopping($0, in: listID) }
+                        ))
+                    } footer: {
+                        Text("Estimate your next shopping day on this device using completed items from everyone on this list. Clearing completed items removes their history.")
+                    }
                     Group {
                         Section("List") {
                             TextField("Name", text: $name)

@@ -7,6 +7,7 @@ struct WireEdit: Encodable, Sendable {
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(edit.key, forKey: .key)
+        try fields.encodeIfPresent(edit.occurredAt, forKey: .occurred_at)
 
         func write(_ kind: String, _ id: ItemID?, _ value: some Encodable) throws {
             try fields.encode(kind, forKey: .kind)
@@ -39,7 +40,7 @@ struct WireEdit: Encodable, Sendable {
         }
     }
 
-    private enum CodingKeys: CodingKey { case key, kind, id, base, value }
+    private enum CodingKeys: CodingKey { case key, kind, id, base, value, occurred_at }
 
     static func body(_ edits: [Edit]) throws -> Data {
         let encoder = JSONEncoder()

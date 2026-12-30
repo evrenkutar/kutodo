@@ -14,6 +14,9 @@ struct BoardView: View {
             if let board {
                 let open = board.tasks.filter { !$0.done }
                 let done = board.tasks.filter(\.done)
+                if store.data.shoppingLists?.contains(list.id) == true {
+                    ShoppingSummary(tasks: board.tasks)
+                }
                 if board.tasks.isEmpty {
                     ContentUnavailableView("No tasks yet", systemImage: "checklist", description: Text("Add a task below."))
                 } else {

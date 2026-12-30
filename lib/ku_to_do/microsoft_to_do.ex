@@ -146,8 +146,10 @@ defmodule KuToDo.MicrosoftToDo do
         else
           flag = if item.done, do: 1, else: 0
 
-          sql =
-            "INSERT INTO tasks (list_id, parent_id, title, done) VALUES (?, ?, ?, ?) RETURNING id"
+          sql = """
+          INSERT INTO tasks (list_id, parent_id, title, done, created_at, done_at)
+          VALUES (?1, ?2, ?3, ?4, unixepoch(), CASE WHEN ?4 THEN unixepoch() END) RETURNING id
+          """
 
           [[id]] = Repo.query!(sql, [list_id, parent, item.title, flag]).rows
 

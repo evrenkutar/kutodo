@@ -10,15 +10,15 @@ struct Board: Codable, Equatable, Sendable {
         case .add(let title):
             guard !tasks.contains(where: { $0.id == .key(edit.key) }) else { return }
             let index = tasks.firstIndex { !$0.starred } ?? tasks.endIndex
-            tasks.insert(Todo(id: .key(edit.key), title: title, subtasks: []), at: index)
+            tasks.insert(Todo(id: .key(edit.key), title: title, createdAt: edit.occurredAt, subtasks: []), at: index)
         case .step(let id, let title):
             guard let i = index(id), !tasks[i].stepIDs.contains(.key(edit.key)) else { return }
-            tasks[i].subtasks?.insert(Todo(id: .key(edit.key), title: title), at: 0)
+            tasks[i].subtasks?.insert(Todo(id: .key(edit.key), title: title, createdAt: edit.occurredAt), at: 0)
         case .done(let id, let flag):
             if let i = index(id) {
-                tasks[i].done = flag
+                tasks[i].setDone(flag, at: edit.occurredAt)
             } else if let (i, j) = stepIndex(id) {
-                tasks[i].subtasks?[j].done = flag
+                tasks[i].subtasks?[j].setDone(flag, at: edit.occurredAt)
             }
         case .dueDate(let id, let date):
             if let i = index(id) {

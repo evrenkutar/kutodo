@@ -13,6 +13,20 @@ defmodule KuToDo.SyncTest do
     %{"key" => Ecto.UUID.generate(), "kind" => kind, "id" => id, "value" => value}
   end
 
+  test "offline task times survive retries and reopening clears completion", ctx do
+    add = Map.put(op("add", nil, "Groceries"), "occurred_at", 1_700_000_000)
+    step = Map.put(op("step", add["key"], "Milk"), "occurred_at", 1_700_000_010)
+    done = Map.put(op("done", step["key"], true), "occurred_at", 1_700_000_020)
+    edits = [add, step, done]
+    assert [] = Sync.push(ctx.user, ctx.list, edits)
+    assert [] = Sync.push(ctx.user, ctx.list, edits ++ [op("done", step["key"], true)])
+    [task] = Tasks.workspace(ctx.user, ctx.list, :all).tasks
+    assert task.created_at == 1_700_000_000
+    assert [%{created_at: 1_700_000_010, done_at: 1_700_000_020}] = task.subtasks
+    assert [] = Sync.push(ctx.user, ctx.list, [op("done", step["key"], false)])
+    assert [%{subtasks: [%{done_at: nil}]}] = Tasks.workspace(ctx.user, ctx.list, :all).tasks
+  end
+
   test "personal order survives replay, new lists and selection changes", %{user: user, list: a} do
     {:ok, b} = Tasks.create_list(user, "B")
     {:ok, c} = Tasks.create_list(user, "C")

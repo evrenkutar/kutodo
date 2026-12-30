@@ -8,6 +8,14 @@ struct Workspace: Codable, Equatable, Sendable {
     var destinations: Set<Int> = []
     // Absent in snapshots saved before local reminders were introduced.
     var reminders: [Reminder]?
+    var shoppingLists: Set<Int>?
+
+    mutating func trackShopping(_ enabled: Bool, in list: Int) {
+        guard catalog.lists.contains(where: { $0.id == list }) else { return }
+        var tracked = shoppingLists ?? []
+        if enabled { tracked.insert(list) } else { tracked.remove(list) }
+        shoppingLists = tracked
+    }
 
     var lists: [TodoList] {
         var result = catalog.lists
@@ -71,6 +79,7 @@ struct Workspace: Codable, Equatable, Sendable {
     mutating func remove(_ id: Int) {
         catalog.lists.removeAll { $0.id == id }
         boards[id] = nil
+        shoppingLists?.remove(id)
         destinations.remove(id)
         for edit in pending where edit.list == id {
             issues.append(SyncIssue(edit, message: "List unavailable. This edit could not be synced."))

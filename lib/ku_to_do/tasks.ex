@@ -101,7 +101,7 @@ defmodule KuToDo.Tasks do
     sql = """
     SELECT COALESCE(parent.operation, t.parent_id), COALESCE(r.operation, t.id),
            t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
-           t.due_date, CASE WHEN ? OR t.id = ? THEN t.note END
+           t.due_date, CASE WHEN ? OR t.id = ? THEN t.note END, t.created_at, t.done_at
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
@@ -115,11 +115,15 @@ defmodule KuToDo.Tasks do
       Repo.query!(sql, [all, task_id, user_id, alias_user, alias_user, list_id, all, task_id]).rows
 
     groups =
-      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred, due_date, note] ->
+      Enum.group_by(rows, &hd/1, fn row ->
+        [_, id, title, done, assignee, starred, due_date, note, created_at, done_at] = row
+
         %{
           id: id,
           title: title,
           done: done == 1,
+          created_at: created_at,
+          done_at: done_at,
           assignee: assignee,
           starred: starred == 1,
           due_date: due_date,
@@ -159,21 +163,29 @@ defmodule KuToDo.Tasks do
 
   def edit(_, _, _), do: @denied
 
-  defp apply_change(list_id, {:add, title}, _) do
+  defp apply_change(list, {:add, title}, user),
+    do: apply_change(list, {:add, title, System.system_time(:second)}, user)
+
+  defp apply_change(list_id, {:add, title, at}, _) do
     with {:ok, title} <- task_title(title) do
-      Repo.query!("INSERT INTO tasks (list_id, title) VALUES (?, ?)", [list_id, title])
+      sql = "INSERT INTO tasks (list_id, title, created_at) VALUES (?, ?, ?)"
+      Repo.query!(sql, [list_id, title, at])
       {:ok, list_id}
     end
   end
 
-  defp apply_change(list_id, {:add_subtask, parent_id, title}, _) when is_integer(parent_id) do
+  defp apply_change(list, {:add_subtask, id, title}, user),
+    do: apply_change(list, {:add_subtask, id, title, System.system_time(:second)}, user)
+
+  defp apply_change(list_id, {:add_subtask, parent_id, title, at}, _)
+       when is_integer(parent_id) do
     with {:ok, title} <- task_title(title) do
       sql = """
-      INSERT INTO tasks (list_id, parent_id, title)
-      SELECT list_id, id, ? FROM tasks WHERE list_id = ? AND id = ? AND parent_id IS NULL
+      INSERT INTO tasks (list_id, parent_id, title, created_at)
+      SELECT list_id, id, ?, ? FROM tasks WHERE list_id = ? AND id = ? AND parent_id IS NULL
       """
 
-      case Repo.query!(sql, [title, list_id, parent_id]).num_rows do
+      case Repo.query!(sql, [title, at, list_id, parent_id]).num_rows do
         1 -> {:ok, list_id}
         _ -> @denied
       end
@@ -271,12 +283,19 @@ defmodule KuToDo.Tasks do
     KuToDo.Sync.run(user, list_id, operation, &apply_change(list_id, &1, user))
   end
 
-  defp apply_change(list_id, {:done, id, value}, _) when is_boolean(value) do
-    case Repo.query!("UPDATE tasks SET done = ? WHERE list_id = ? AND id = ?", [
-           if(value, do: 1, else: 0),
-           list_id,
-           id
-         ]).num_rows do
+  defp apply_change(list, {:done, id, value}, user),
+    do: apply_change(list, {:done, id, value, System.system_time(:second)}, user)
+
+  defp apply_change(list_id, {:done, id, value, at}, _) when is_boolean(value) do
+    sql = """
+    UPDATE tasks SET done = ?1, done_at = CASE
+      WHEN ?1 = 0 THEN NULL
+      WHEN done = 1 THEN done_at
+      ELSE MAX(COALESCE(created_at, 0), ?2) END
+    WHERE list_id = ?3 AND id = ?4
+    """
+
+    case Repo.query!(sql, [if(value, do: 1, else: 0), at, list_id, id]).num_rows do
       1 -> {:ok, list_id}
       _ -> @denied
     end
@@ -297,7 +316,12 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(list_id, {:toggle, id}, _) when is_integer(id) do
-    change_one("UPDATE tasks SET done = NOT done WHERE list_id = ? AND id = ?", list_id, id)
+    sql = """
+    UPDATE tasks SET done = NOT done, done_at = CASE WHEN done = 0 THEN unixepoch() END
+    WHERE list_id = ? AND id = ?
+    """
+
+    change_one(sql, list_id, id)
   end
 
   defp apply_change(list, {kind, id, target}, user)
@@ -411,16 +435,16 @@ defmodule KuToDo.Tasks do
 
   defp transfer(:clone, list, id, target) do
     parent = """
-    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id)
-    SELECT ?1, title, note, due_date, done, #{@assignee} FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, created_at, done_at)
+    SELECT ?1, title, note, due_date, done, #{@assignee}, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
     WHERE list_id = ?2 AND id = ?3 RETURNING id
     """
 
     [[copy]] = Repo.query!(parent, [target, list, id]).rows
 
     steps = """
-    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, parent_id)
-    SELECT ?1, title, note, due_date, done, #{@assignee}, ?4 FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, parent_id, created_at, done_at)
+    SELECT ?1, title, note, due_date, done, #{@assignee}, ?4, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
     WHERE list_id = ?2 AND parent_id = ?3 ORDER BY id
     """
 

@@ -99,6 +99,12 @@ final class Store {
         }
     }
 
+    func trackShopping(_ enabled: Bool, in list: Int) {
+        guard !signingOut, account?.session.expired == false else { return }
+        do { try commit { $0.trackShopping(enabled, in: list) } }
+        catch { message = error.localizedDescription }
+    }
+
     func saveDueDate(_ date: String?, reminder: Reminder?, task: Todo, list: Int) throws {
         guard !signingOut, let account, !account.session.expired,
               data.catalog.lists.contains(where: { $0.id == list }),
