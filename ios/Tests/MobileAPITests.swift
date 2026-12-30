@@ -26,6 +26,8 @@ func mobileRoundTrip() async throws {
     let item = ItemID.key(add.key)
     let step = Edit(.step(item, "Passport"), in: list)
     let edits = [add, step, Edit(.done(.key(step.key), true), in: list),
+                 Edit(.dueDate(item, "2028-02-29"), in: list),
+                 Edit(.dueDate(.key(step.key), "2028-02-28"), in: list),
                  Edit(.note(item, base: "", text: "Tickets"), in: list),
                  Edit(.assign(item, "friend"), in: list), Edit(.starred(item, true), in: list),
                  Edit(.order(target: target, after: true), in: list)]
@@ -38,16 +40,24 @@ func mobileRoundTrip() async throws {
     #expect(task.id == item && task.starred && task.note == "Tickets")
     #expect(task.stepIDs == [.key(step.key)])
     #expect(task.steps.first?.done == true)
+    #expect(task.dueDate == "2028-02-29")
+    #expect(task.steps.first?.dueDate == "2028-02-28")
     #expect(task.assignee == "friend")
     let copy = Edit(.transfer(item, destination: target, copy: true, note: task.note, steps: task.stepIDs), in: list)
     let cloned = try await owner.board(list, edits: [copy])
     #expect(cloned.errors.isEmpty)
     let archive = try await owner.board(target)
     #expect(archive.tasks.first?.note == task.note)
+    #expect(archive.tasks.first?.dueDate == task.dueDate)
+    #expect(archive.tasks.first?.steps.first?.dueDate == task.steps.first?.dueDate)
 
     let shared = try await friend.board(list)
     let other = try #require(shared.tasks.first)
     #expect(!other.starred && other.id != item)
+    #expect(other.dueDate == task.dueDate)
+    let cleared = try await friend.board(list, edits: [Edit(.dueDate(other.id, nil), in: list)])
+    #expect(cleared.errors.isEmpty)
+    #expect(cleared.tasks.first?.dueDate == nil)
     let draft = Edit(.note(other.id, base: "Tickets", text: "My draft"), in: list)
     _ = try await owner.board(list, edits: [Edit(.note(item, base: "Tickets", text: "New"), in: list)])
     var workspace = Workspace(pending: [draft, Edit(.done(other.id, true), in: list)])

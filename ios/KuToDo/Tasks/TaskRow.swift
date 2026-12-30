@@ -15,6 +15,7 @@ struct TaskRow: View {
                 Button { selection = task.id } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(task.title).strikethrough(task.done)
+                        DueDateLabel(task: task)
                         if !task.note.isEmpty {
                             Text(task.note).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                         }
@@ -43,7 +44,10 @@ struct TaskRow: View {
             ForEach(task.steps) { step in
                 HStack {
                     CheckButton(task: step, list: list)
-                    Text(step.title).strikethrough(step.done).font(.subheadline)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(step.title).strikethrough(step.done).font(.subheadline)
+                        DueDateLabel(task: step)
+                    }
                 }
                 .padding(.leading, 32)
             }

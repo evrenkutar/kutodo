@@ -41,6 +41,59 @@ private let board = Board(list: list, members: ["alice"], pictures: [:], tasks: 
     #expect(try cache.load() == Workspace())
 }
 
+@Test func offlineDueDatesReplayInOrder() throws {
+    let add = Edit(.add("Trip"), in: 1)
+    let id = ItemID.key(add.key)
+    let step = Edit(.step(id, "Pack"), in: 1)
+    let child = ItemID.key(step.key)
+    let pending = [add, step, Edit(.dueDate(id, "2028-02-29"), in: 1),
+                   Edit(.dueDate(child, "2028-02-28"), in: 1)]
+    var state = Workspace(boards: [1: board], pending: pending)
+    let ack = try #require(state.board(1))
+    #expect(ack.tasks.first?.dueDate == "2028-02-29")
+    #expect(ack.tasks.first?.steps.first?.dueDate == "2028-02-28")
+    state.pending += [Edit(.dueDate(child, nil), in: 1), Edit(.dueDate(id, "2028-03-01"), in: 1)]
+    var restored = try JSONDecoder().decode(Workspace.self, from: JSONEncoder().encode(state))
+    #expect(try WireEdit.body(restored.batch()) == WireEdit.body(state.batch()))
+    try restored.accept(ack, sent: pending)
+    let task = try #require(restored.board(1)?.tasks.first)
+    #expect(task.dueDate == "2028-03-01")
+    #expect(task.steps.first?.dueDate == nil)
+}
+
+@Test func dueDateEditsAndWireFormat() throws {
+    let json = #"{"id":3,"title":"Trip","note":"","starred":false,"done":false,"due_date":"2028-01-01"}"#
+    let task = try JSONDecoder().decode(Todo.self, from: Data(json.utf8))
+    #expect(task.dueDate == "2028-01-01")
+    var snapshot = board
+    snapshot.tasks = [task]
+    let change = Edit(.dueDate(task.id, "2028-01-02"), in: 1)
+    let clear = Edit(.dueDate(task.id, nil), in: 1)
+    snapshot.apply(change)
+    #expect(snapshot.tasks.first?.dueDate == "2028-01-02")
+    snapshot.apply(clear)
+    #expect(snapshot.tasks.first?.dueDate == nil)
+    let body = try WireEdit.body([change, clear])
+    let request = try #require(JSONSerialization.jsonObject(with: body) as? [String: [[String: Any]]])
+    let operations = try #require(request["operations"])
+    #expect(operations.map { $0["kind"] as? String } == ["set_due_date", "set_due_date"])
+    #expect(operations.map { $0["id"] as? Int } == [3, 3])
+    #expect(operations.map { $0["value"] as? String } == ["2028-01-02", ""])
+}
+
+@Test func dueDatesFollowLocalMidnight() throws {
+    var task = Todo(id: .number(1), title: "Travel", dueDate: "2028-02-29")
+    let west = try #require(TimeZone(secondsFromGMT: -8 * 3600))
+    let east = try #require(TimeZone(secondsFromGMT: 11 * 3600))
+    let midnight = try Date("2028-03-01T00:00:00+11:00", strategy: .iso8601)
+    #expect(!task.isOverdue(at: midnight.addingTimeInterval(-1), in: east))
+    #expect(task.isOverdue(at: midnight, in: east))
+    #expect(!task.isOverdue(at: midnight, in: west))
+    #expect(try Todo.dayFormat(in: east).parse("2028-03-01") == midnight)
+    task.done = true
+    #expect(!task.isOverdue(at: midnight, in: east))
+}
+
 @Test func conflictsAndRevocation() throws {
     let id = ItemID.number(42)
     var response = board

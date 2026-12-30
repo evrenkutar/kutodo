@@ -17,6 +17,7 @@ struct TaskView: View {
                         CheckButton(task: task, list: list)
                         Text(task.title).font(.headline)
                     }
+                    DueDateButton(task: task, list: list)
                     if board.members.count > 1 {
                         Menu {
                             Button("Unassign") { store.edit(.assign(id, ""), in: list) }

@@ -20,6 +20,12 @@ struct Board: Codable, Equatable, Sendable {
             } else if let (i, j) = stepIndex(id) {
                 tasks[i].subtasks?[j].done = flag
             }
+        case .dueDate(let id, let date):
+            if let i = index(id) {
+                tasks[i].dueDate = date
+            } else if let (i, j) = stepIndex(id) {
+                tasks[i].subtasks?[j].dueDate = date
+            }
         case .starred(let id, let flag):
             guard let i = index(id), tasks[i].starred != flag else { return }
             var task = tasks.remove(at: i)

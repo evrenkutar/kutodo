@@ -18,6 +18,7 @@ struct WireEdit: Encodable, Sendable {
         case .add(let title): try write("add", nil, title)
         case .step(let id, let title): try write("step", id, title)
         case .done(let id, let flag): try write("done", id, flag)
+        case .dueDate(let id, let date): try write("set_due_date", id, date ?? "")
         case .starred(let id, let flag): try write("starred", id, flag)
         case .assign(let id, let name): try write("assign", id, name)
         case .note(let id, let base, let text):

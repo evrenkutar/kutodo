@@ -8,7 +8,10 @@ struct StepRow: View {
     var body: some View {
         HStack {
             CheckButton(task: step, list: list)
-            Text(step.title).strikethrough(step.done)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(step.title).strikethrough(step.done)
+                DueDateButton(task: step, list: list).font(.subheadline)
+            }
         }
         .swipeActions(allowsFullSwipe: false) {
             Button("Delete subtask", systemImage: "trash", role: .destructive) {
