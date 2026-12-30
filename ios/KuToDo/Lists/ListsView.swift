@@ -18,6 +18,7 @@ struct ListsView: View {
             }
             .paperBackground()
             .navigationTitle("KuToDo")
+            .navigationBarTitleDisplayMode(.inline)
             .refreshable { await store.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
