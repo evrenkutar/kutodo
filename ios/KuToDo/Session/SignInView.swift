@@ -9,11 +9,11 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.largeTitle.scaled(by: 2))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text("KuToDo").nunito(.largeTitle, weight: 700)
+                Image("Logo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 160)
+                    .accessibilityLabel("KuToDo")
                 VStack(spacing: 16) {
                     TextField("Username", text: $name).textContentType(.username)
                     Divider()

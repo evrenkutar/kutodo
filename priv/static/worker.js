@@ -2,7 +2,8 @@
 // authenticated HTML, command responses, photos, or task data in Cache Storage.
 const shell = 'kutodo-shell-' + location.search;
 const assets = ['/app.css', '/fonts/Nunito.ttf', '/storage.js', '/import.js', '/profile.js', '/favicon.svg',
-  '/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
+  '/favicon.ico', '/kutodo-horizontal-light.svg', '/kutodo-horizontal-dark.svg',
+  '/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'];
 
 async function installShell() {
   const response = await fetch('/', {credentials: 'omit', cache: 'no-store'});

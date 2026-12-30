@@ -73,7 +73,7 @@ defmodule KuToDoWeb.TasksPage do
           </svg>
         </button>
       {/if}
-      <img src="/favicon.svg" alt="" width="36" height="36" /> KuToDo
+      <span class="wordmark" role="img" aria-label="KuToDo"></span>
       {%if @username != ""}
         <button class="account" aria-label="Preferences" title={"Preferences: " <> @username} aria-haspopup="dialog" $click="open_preferences">
           <Avatar username={@username} picture={@picture} />

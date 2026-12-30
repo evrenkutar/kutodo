@@ -7,8 +7,9 @@ defmodule KuToDoWeb.Endpoint do
     at: "/",
     from: :kutodo,
     only: ~w(
-      app.css fonts favicon.svg profile.js import.js storage.js task-card.js worker.js
-      manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png
+      app.css fonts profile.js import.js storage.js task-card.js worker.js
+      favicon.ico favicon.svg kutodo-horizontal-light.svg kutodo-horizontal-dark.svg
+      manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png icon-maskable-512.png
     )
 
   if code_reloading? do
