@@ -22,12 +22,14 @@ struct SignInView: View {
                         .onSubmit(signIn)
                 }
                 .padding()
-                .background(.quaternary, in: .rect(cornerRadius: 16))
+                .background(Palette.card, in: .rect(cornerRadius: 16))
                 if let message = store.message {
                     Text(message).foregroundStyle(.red)
                 }
                 Button("Sign in", action: signIn)
                     .buttonStyle(.borderedProminent)
+                    .tint(Palette.olive)
+                    .foregroundStyle(.black)
                     .buttonSizing(.flexible)
                     .controlSize(.large)
                     .disabled(name.isEmpty || password.isEmpty)
@@ -46,6 +48,7 @@ struct SignInView: View {
             .padding(28)
             .padding(.top, 40)
         }
+        .background(Palette.paper)
     }
 
     private func signIn() {

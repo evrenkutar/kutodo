@@ -16,6 +16,7 @@ struct ListsView: View {
                 ListGroup(title: "Starred", lists: lists.filter(\.starred))
                 ListGroup(title: "Lists", lists: lists.filter { !$0.starred })
             }
+            .paperBackground()
             .navigationTitle("KuToDo")
             .refreshable { await store.refresh() }
             .toolbar {

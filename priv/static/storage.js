@@ -11,7 +11,7 @@ window.KuTheme = (() => {
   function apply() {
     const dark = mode === 'On' || (mode === 'Auto' && device.matches);
     document.documentElement.toggleAttribute('data-night', dark);
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#101b18' : '#f6f7ef';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#191b13' : '#e9e1cc';
   }
 
   device.addEventListener('change', apply);

@@ -63,6 +63,7 @@ struct ListSettings: View {
                     .onAppear { name = board.list.name }
                 }
             }
+            .paperBackground()
             .navigationTitle("List settings")
             .toolbar { Button("Done") { dismiss() } }
         }

@@ -48,6 +48,7 @@ struct TaskView: View {
                         }
                     } message: { confirmed in Text(confirmed.title) }
             }
+            .paperBackground()
             .navigationTitle("Task")
             .navigationBarTitleDisplayMode(.inline)
             .safeAreaInset(edge: .bottom) { Composer(list: list, parent: id) }

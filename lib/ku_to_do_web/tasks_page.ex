@@ -410,9 +410,9 @@ defmodule KuToDoWeb.TasksPage do
             {%if @board.tasks == []}
               <div class="empty">
                 <svg width="94" height="82" viewBox="0 0 94 82" fill="none" aria-hidden="true">
-                  <circle cx="47" cy="41" r="38" fill="#edf5dd" />
-                  <g stroke="#244d40" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="25" y="16" width="44" height="53" rx="6" fill="#fff" />
+                  <circle cx="47" cy="41" r="38" fill="var(--color-mint)" />
+                  <g stroke="var(--color-pine)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="25" y="16" width="44" height="53" rx="6" fill="var(--color-white)" />
                     <path d="M37 11v10m20-10v10M35 35l3 3 5-6m6 3h10M35 51l3 3 5-6m6 3h10" />
                     <path d="M77 24l6-4m-5 12h8M14 54l-5 4" />
                   </g>

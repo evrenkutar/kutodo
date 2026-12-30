@@ -25,6 +25,7 @@ struct IssuesView: View {
                 }
                 .padding(.vertical)
             }
+            .paperBackground()
             .navigationTitle("Sync issues")
             .toolbar { Button("Done") { dismiss() } }
         }

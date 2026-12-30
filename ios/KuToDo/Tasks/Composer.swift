@@ -20,6 +20,7 @@ struct Composer: View {
                 Button("Add", systemImage: "plus.circle.fill", action: submit)
                     .labelStyle(.iconOnly)
                     .font(.title)
+                    .foregroundStyle(.black, Palette.olive)
                     .frame(minWidth: 44, minHeight: 44)
                     .disabled(!valid)
             }
@@ -29,7 +30,8 @@ struct Composer: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
+        .background(Palette.card)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.sage).frame(height: 1) }
     }
 
     private func submit() {

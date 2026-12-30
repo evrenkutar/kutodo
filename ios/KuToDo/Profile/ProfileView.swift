@@ -46,6 +46,7 @@ struct ProfileView: View {
                     if !store.canSignOut { Text("Finish syncing and review any issues before signing out.") }
                 }
             }
+            .paperBackground()
             .navigationTitle("Preferences")
             .toolbar { Button("Done") { dismiss() } }
         }

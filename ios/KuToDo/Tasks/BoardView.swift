@@ -38,6 +38,7 @@ struct BoardView: View {
                 Button("Load tasks", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
             }
         }
+        .paperBackground()
         .refreshable { await store.refresh() }
         .navigationTitle(list.name)
         .navigationDestination(item: $selected) { id in TaskView(list: list.id, id: id) }

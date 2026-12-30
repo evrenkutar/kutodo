@@ -50,10 +50,10 @@ struct TaskRow: View {
         }
         .padding(4)
         .background {
-            card.fill(Color(uiColor: .secondarySystemGroupedBackground))
+            card.fill(Palette.card)
                 .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
         }
-        .overlay { card.strokeBorder(.separator.opacity(0.5), lineWidth: 1).allowsHitTesting(false) }
+        .overlay { card.strokeBorder(Palette.sage, lineWidth: 1).allowsHitTesting(false) }
         .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)

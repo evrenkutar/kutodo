@@ -53,6 +53,7 @@ struct ListGroup: View {
                             }
                         }
                     }
+                    .listRowBackground(Palette.card)
                     .swipeActions { ListStar(list: list) }
                 }
                 .onMove(perform: move)
