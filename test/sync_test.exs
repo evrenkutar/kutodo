@@ -135,6 +135,25 @@ defmodule KuToDo.SyncTest do
     assert [%{done: false}] = Tasks.workspace(ctx.user).tasks
   end
 
+  test "shared dates reject invalid, wrong-list and revoked edits", ctx do
+    {:ok, member} = Accounts.register("member", Base.encode64(:crypto.strong_rand_bytes(18)))
+    Tasks.edit(ctx.user, ctx.list, {:share, "member"})
+    Tasks.edit(ctx.user, ctx.list, {:add, "Book"})
+    [%{id: id, due_date: nil}] = Tasks.workspace(member, ctx.list).tasks
+    assert [] = Sync.push(member, ctx.list, [op("set_due_date", id, "2028-02-29")])
+
+    for value <- [nil, true, "2027-02-29", "0000-01-01", "2028-3-1", "2028-02-29T12:00:00Z"] do
+      assert [_] = Sync.push(member, ctx.list, [op("set_due_date", id, value)])
+    end
+
+    {:ok, other} = Tasks.create_list(member, "Other")
+    clear = op("set_due_date", id, "")
+    assert [_] = Sync.push(member, other, [clear])
+    Tasks.edit(ctx.user, ctx.list, {:revoke, "member"})
+    assert [_] = Sync.push(member, ctx.list, [clear])
+    assert [%{due_date: "2028-02-29"}] = Tasks.workspace(ctx.user, ctx.list).tasks
+  end
+
   test "clone and move include the checklist, resolve local ids and tolerate retries", ctx do
     {:ok, target} = Tasks.create_list(ctx.user, "Second")
     task = op("add", nil, "Trip")
@@ -147,6 +166,8 @@ defmodule KuToDo.SyncTest do
     edits = [
       task,
       step,
+      op("set_due_date", id, "2028-03-01"),
+      op("set_due_date", step["key"], "2028-02-29"),
       op("done", step["key"], true),
       op("done", id, true),
       op("starred", id, true),
@@ -159,8 +180,13 @@ defmodule KuToDo.SyncTest do
     [original] = Tasks.workspace(ctx.user, ctx.list).tasks
     [copy] = Tasks.workspace(ctx.user, target).tasks
 
-    assert %{title: "Trip", note: "Bus", done: true, subtasks: [%{title: "Tickets", done: true}]} =
-             copy
+    assert %{
+             title: "Trip",
+             note: "Bus",
+             done: true,
+             due_date: "2028-03-01",
+             subtasks: [%{title: "Tickets", done: true, due_date: "2028-02-29"}]
+           } = copy
 
     refute copy.id == original.id
     refute hd(copy.subtasks).id == hd(original.subtasks).id

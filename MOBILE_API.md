@@ -20,7 +20,7 @@ Use the server's HTTPS origin plus `/api/v1`. Send JSON objects with `Content-Ty
 
 List fields: `id`, `name`, `icon`, `owner` (username), `mine`, `shared`, `starred`. All members can administer the list. For `rename`, `icon`, `share` or `revoke`, supply the new name, icon string, or target username in `value`. For `toggle_star` (personal) or `clear_completed` (shared), omit `value`. Actions and deletion return `{"ok":true}`. Refresh after online list changes. Reconcile with the current state before retrying a lost response to a list creation or action.
 
-Tasks contain `id`, `title`, `done`, `starred`, `assignee` (username or null), `note` and `subtasks`. Subtasks have the same fields except `subtasks`. Preserve ID types: a task or step created through sync uses its creation UUID for that account; other IDs are integers. Use the ID from the signed-in account's snapshot.
+Tasks contain `id`, `title`, `done`, `starred`, `assignee` (username or null), `due_date` (shared calendar date in `YYYY-MM-DD` format or null), `note` and `subtasks`. Subtasks have the same fields except `subtasks`. Preserve ID types: a task or step created through sync uses its creation UUID for that account; other IDs are integers. Use the ID from the signed-in account's snapshot.
 
 ## Ordered edits
 
@@ -42,6 +42,7 @@ Generate a fresh UUID string for each `key` across all lists on the account. Per
 | `add` | omit | title (1–200 characters) | omit |
 | `step` | parent task | subtask title | omit |
 | `done` | task or step | boolean | omit |
+| `set_due_date` | task or step | `YYYY-MM-DD` string without a time or time zone, or `""` to clear | omit |
 | `starred` | task | boolean, personal | omit |
 | `assign` | task | member username or empty string to unassign | omit |
 | `note` | task | new text (up to 4,000 characters) | previous note text |

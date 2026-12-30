@@ -51,6 +51,9 @@ defmodule KuToDo.Sync do
         "done" when is_boolean(value) ->
           {:ok, {:done, id, value}}
 
+        "set_due_date" when is_binary(value) ->
+          {:ok, {:set_due_date, id, value}}
+
         "starred" when is_boolean(value) ->
           {:ok, {:starred, id, value}}
 

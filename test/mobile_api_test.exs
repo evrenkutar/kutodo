@@ -104,6 +104,36 @@ defmodule KuToDoWeb.MobileAPITest do
     assert {404, _} = request(:get, path, token)
   end
 
+  test "task and step dates sync independently and a retry cannot undo a later clear", %{
+    token: token,
+    list: list
+  } do
+    path = "/lists/#{list}"
+    add = %{key: Ecto.UUID.generate(), kind: "add", value: "Trip"}
+    step = %{key: Ecto.UUID.generate(), kind: "step", id: add.key, value: "Book"}
+    due = %{key: Ecto.UUID.generate(), kind: "set_due_date", id: add.key, value: "2028-03-01"}
+    early = %{due | key: Ecto.UUID.generate(), id: step.key, value: "2028-02-29"}
+    edits = %{operations: [add, step, due, early]}
+    assert {200, %{"errors" => []}} = request(:post, path <> "/sync", token, edits)
+
+    assert {200,
+            %{
+              "tasks" => [
+                %{"due_date" => "2028-03-01", "subtasks" => [%{"due_date" => "2028-02-29"}]}
+              ]
+            }} =
+             request(:get, path, token)
+
+    clear = %{early | key: Ecto.UUID.generate(), value: ""}
+
+    assert {200, %{"errors" => []}} =
+             request(:post, path <> "/sync", token, %{operations: [clear]})
+
+    assert {200,
+            %{"tasks" => [%{"due_date" => "2028-03-01", "subtasks" => [%{"due_date" => nil}]}]}} =
+             request(:post, path <> "/sync", token, edits)
+  end
+
   test "a lost response can be retried and note conflicts return the server copy", %{
     token: token,
     list: list

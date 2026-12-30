@@ -101,7 +101,7 @@ defmodule KuToDo.Tasks do
     sql = """
     SELECT COALESCE(parent.operation, t.parent_id), COALESCE(r.operation, t.id),
            t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
-           CASE WHEN ? OR t.id = ? THEN t.note END
+           t.due_date, CASE WHEN ? OR t.id = ? THEN t.note END
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
@@ -115,13 +115,14 @@ defmodule KuToDo.Tasks do
       Repo.query!(sql, [all, task_id, user_id, alias_user, alias_user, list_id, all, task_id]).rows
 
     groups =
-      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred, note] ->
+      Enum.group_by(rows, &hd/1, fn [_, id, title, done, assignee, starred, due_date, note] ->
         %{
           id: id,
           title: title,
           done: done == 1,
           assignee: assignee,
           starred: starred == 1,
+          due_date: due_date,
           note: note
         }
       end)
@@ -176,6 +177,21 @@ defmodule KuToDo.Tasks do
         1 -> {:ok, list_id}
         _ -> @denied
       end
+    end
+  end
+
+  defp apply_change(list_id, {:set_due_date, id, value}, _) when is_integer(id) do
+    if value == "" or
+         (is_binary(value) and byte_size(value) == 10 and
+            match?({:ok, %Date{year: year}} when year > 0, Date.from_iso8601(value))) do
+      sql = "UPDATE tasks SET due_date = NULLIF(?, '') WHERE list_id = ? AND id = ?"
+
+      case Repo.query!(sql, [value, list_id, id]).num_rows do
+        1 -> {:ok, list_id}
+        _ -> @denied
+      end
+    else
+      {:error, "Use a valid due date in YYYY-MM-DD format."}
     end
   end
 
@@ -395,16 +411,16 @@ defmodule KuToDo.Tasks do
 
   defp transfer(:clone, list, id, target) do
     parent = """
-    INSERT INTO tasks (list_id, title, note, done, assignee_id)
-    SELECT ?1, title, note, done, #{@assignee} FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id)
+    SELECT ?1, title, note, due_date, done, #{@assignee} FROM tasks
     WHERE list_id = ?2 AND id = ?3 RETURNING id
     """
 
     [[copy]] = Repo.query!(parent, [target, list, id]).rows
 
     steps = """
-    INSERT INTO tasks (list_id, title, note, done, assignee_id, parent_id)
-    SELECT ?1, title, note, done, #{@assignee}, ?4 FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, parent_id)
+    SELECT ?1, title, note, due_date, done, #{@assignee}, ?4 FROM tasks
     WHERE list_id = ?2 AND parent_id = ?3 ORDER BY id
     """
 
