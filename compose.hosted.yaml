@@ -1,0 +1,7 @@
+# Use alongside compose.yaml for a hosted installation.
+services:
+  kutodo:
+    environment:
+      KUTODO_OPERATOR: "${KUTODO_OPERATOR:?Set the public operator name}"
+      KUTODO_CONTACT: "${KUTODO_CONTACT:?Set the monitored public contact}"
+      KUTODO_SERVICE_DETAILS: "${KUTODO_SERVICE_DETAILS:?Set the reviewed service notice}"

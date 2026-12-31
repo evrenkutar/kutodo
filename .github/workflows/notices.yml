@@ -5,10 +5,15 @@ permissions:
 jobs:
   notices:
     runs-on: ubuntu-latest
+    env:
+      KUTODO_OPERATOR: Example Operator
+      KUTODO_CONTACT: contact@example.org
+      KUTODO_SERVICE_DETAILS: Invitation-only test deployment in Frankfurt.
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - run: docker compose -f compose.yaml -f compose.hosted.yaml config --quiet
       - uses: erlef/setup-beam@v1
         with:
           otp-version: '28'
@@ -18,4 +23,5 @@ jobs:
       - run: elixir scripts/inventory.exs --check
       - run: mix assets.deploy
       - run: HOLOGRAM_START=1 DATABASE_PATH="$RUNNER_TEMP/notices.db" mix run scripts/check_notices.exs
+      - run: mix test
       - run: MIX_ENV=test mix run --no-start scripts/check_restore.exs

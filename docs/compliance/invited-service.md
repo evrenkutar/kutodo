@@ -35,4 +35,6 @@ For a lost device, assume cached notes may be readable after session revocation.
 
 Merge the three public fields from [invited.env.example](invited.env.example) into the existing private Compose environment. Confirm the operator name and add effective date, approved purposes and bases, recipients, actual provider regions, transfer safeguards, retention periods, rights and complaint procedures to `KUTODO_SERVICE_DETAILS`. Keep private evidence and credentials out of these public fields. Review the combined notice before publishing.
 
-Run `docker compose config --quiet` on the host. After an approved rollout, check `/privacy` and `/terms` signed out and in iOS Preferences. Compare all three fields with the approved copy, verify HTTPS and retain the deployed build and dated notice privately. Recheck after provider, processing or audience changes.
+Use `docker compose -f compose.yaml -f compose.hosted.yaml config --quiet` on the host. Include both `-f` arguments for the approved rollout so Compose rejects unset or empty notice fields. Check the displayed text for accuracy separately.
+
+After rollout, export the three approved public fields on a verification machine with curl and the matching source revision. Run `MIX_ENV=test mix run --no-start scripts/check_notices.exs --origin https://kutodo.app` to compare anonymous HTTPS responses with those values and the local licence files. Check the links in iOS Preferences and retain the deployed build and dated notice privately. Recheck after provider, processing or audience changes.

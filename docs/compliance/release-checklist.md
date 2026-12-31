@@ -38,4 +38,4 @@ Household installations: establish scope and verify security and any existing di
 
 ## Rehearsal
 
-Run project checks in `AGENTS.md` and the [inventory procedure](../../THIRD_PARTY_NOTICES.md). With dependencies installed, run `HOLOGRAM_START=1 DATABASE_PATH="$PWD/tmp/notices.db" mix run scripts/check_notices.exs` against a fresh disposable path. Verify the deployed origin independently in a browser, including keyboard and touch at 360 px. Archive sanitized results against the exact build. Repeat on changes to processing, business model, licensing, distribution or applicable rules.
+Run project checks in `AGENTS.md` and the [inventory procedure](../../THIRD_PARTY_NOTICES.md). With dependencies installed, export the three public notice settings and run `HOLOGRAM_START=1 DATABASE_PATH="$PWD/tmp/notices.db" mix run scripts/check_notices.exs` against a fresh disposable path. Compare the [deployed origin](invited-service.md#deployment) with the approved copy. Verify keyboard and touch at 360 px in a browser. Archive sanitized results against the exact build. Repeat on changes to processing, business model, licensing, distribution or applicable rules.
