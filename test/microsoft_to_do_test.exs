@@ -155,6 +155,15 @@ defmodule KuToDo.MicrosoftToDoTest do
     assert Tasks.workspace(other, shared).tasks == []
   end
 
+  test "the import limit counts bytes and rejects the entire oversized batch", %{user: user} do
+    json = export([list("Café", [task("Private")])])
+    at_limit = json <> :binary.copy(" ", 5_000_000 - byte_size(json))
+
+    assert {:error, _} = MicrosoftToDo.import_lists(user, at_limit <> " ")
+    assert length(Tasks.workspace(user).lists) == 1
+    assert {:ok, %{created: 1, added: 1}} = MicrosoftToDo.import_lists(user, at_limit)
+  end
+
   test "invalid input and ambiguous private destinations cannot leave a partial import", %{
     user: user
   } do
