@@ -25,6 +25,12 @@
 }
 
 @layer base {
+  html {
+    accent-color: var(--color-pine);
+    caret-color: var(--color-ink);
+    -webkit-tap-highlight-color: color-mix(in srgb, var(--color-olive) 30%, transparent);
+  }
+  ::selection { background: var(--color-pine); color: var(--color-paper); }
   html[data-night] {
     color-scheme: dark;
     --color-paper: var(--color-deep);

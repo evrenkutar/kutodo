@@ -23,6 +23,7 @@ struct KuToDoApp: App {
                 }
             }
             .nunito(.body)
+            .tint(Palette.accent)
             .environment(store)
             .preferredColorScheme(appearance == "system" ? nil : appearance == "dark" ? .dark : .light)
             .task(id: phase) {
@@ -36,6 +37,7 @@ struct KuToDoApp: App {
 }
 
 enum Palette {
+    static let accent = Color("AccentColor")
     static let paper = color(0xF5F5D5, dark: 0x1B2618)
     static let sage = color(0xC7B793, dark: 0x5C724A)
     static let olive = color(0xA3B68A)

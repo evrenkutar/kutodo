@@ -12,6 +12,7 @@ struct CheckButton: View {
             Label(task.done ? "Reopen \(task.title)" : "Complete \(task.title)",
                   systemImage: task.done ? "checkmark.circle.fill" : "circle")
                 .labelStyle(.iconOnly)
+                .foregroundStyle(Palette.accent)
                 .font(.title2)
                 .frame(minWidth: 44, minHeight: 44)
         }
