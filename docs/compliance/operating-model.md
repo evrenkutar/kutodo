@@ -4,6 +4,12 @@ Review baseline: `68269700f04a6296ad27deb5ef784497889ddef5` plus the changes int
 
 KuToDo supports an operator-managed Phoenix/Hologram installation with a single instance per SQLite database, a browser client and an iOS client pointed at a chosen origin. The operator provisions accounts through `KuToDo.Accounts.register/2`. There is no public signup workflow. List sharing grants existing accounts administrative rights. A self-hosting operator controls invitations, infrastructure, data access and recovery.
 
+## Operator’s plan, 31 December 2026
+
+The operator runs KuToDo as an individual under their own name for invited users. Treat this as a hosted service for review purposes. Invitation alone does not establish household use. The current hosting choice is DigitalOcean in Frankfurt, Germany. Confirm the region against the deployment and review provider and notice details before moving. The server location does not establish where the operator or users are based.
+
+The iOS app is for personal installation for now. Public hosting and App Store distribution are planned separately. Charging to cover operating costs is a possibility, with no pricing or payment model decided.
+
 ## Decisions required before onboarding
 
 The operator must record the following privately and publish the relevant details on `/privacy` and `/terms` using the [deployment settings](../../README.md#before-inviting-users):
@@ -13,4 +19,4 @@ The operator must record the following privately and publish the relevant detail
 - Whether there is a hosted offering, source download, container registry, TestFlight or store release. Record recipients, territories, fees, donations, employer involvement and planned support period. A free account alone does not establish noncommercial status.
 - Confirm signed-out behavior at every ingress, including alternate hosts. Retain dated, redacted evidence of provisioning restrictions, HTTPS, posted contacts, notice versions and review of account creation routes. Recheck after changes to routing, providers or account policy.
 
-These business facts are unknown. Use the [release gates](release-checklist.md) before expanding access.
+Use the [release gates](release-checklist.md) for the current invitation process and reassess before each expansion.

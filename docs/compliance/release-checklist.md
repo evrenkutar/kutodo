@@ -1,6 +1,8 @@
 # Release review
 
-**Pending operator and distribution decisions.** This is an evidence index, not release approval. Copy it to a private release record. For each row record applicability and reason, responsible person, milestone, revision or build, dated evidence, unresolved risks, reviewer and decision. Leave unknowns open. Keep personal information, agreements and credentials out of this repository.
+**Current review: invited users and personal iOS installation.** Follow the [operating model](operating-model.md). Review LEG-01–17 for the hosted service, including code delivered to browsers. Check native privacy and packaging now. Complete the App Store submission review before submitting. Assess LEG-19 based on actual EU supply and commercial context. Revisit LEG-01–19 before public access and complete LEG-20 before charging.
+
+Copy this index to a private release record. For each row record applicability and reason, responsible person, milestone, revision or build, dated evidence, unresolved risks, reviewer and decision. Leave unknowns open. Keep personal information, agreements and credentials out of this repository.
 
 Household installations: establish scope and verify security and any existing distribution. Public source or self-hosted builds: review 01–04, 12 and 14–19 as applicable. Public hosting: review 01–19 even if free. Native distribution: include source/binary, client privacy, security and Apple gates. Commercial releases: add 20. Review applicable obligations for artifacts already available, too.
 
