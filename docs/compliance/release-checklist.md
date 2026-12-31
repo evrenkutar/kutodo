@@ -10,7 +10,7 @@ Household installations: establish scope and verify security and any existing di
 |---|---|---|
 | LEG-01 | [Operating model](operating-model.md), server provisioning | Operator: confirm audience, territories, providers, funding, release commit and signup restrictions. |
 | LEG-02 | [Licensing record](licensing-decision.md) | Rights holders: resolve GPL scope and variant, source delivery and store terms. |
-| LEG-03 | [SBOM and notices](../../THIRD_PARTY_NOTICES.md), [CI](../../.github/workflows/notices.yml) | Maintainer: resolve six missing upstream texts, nested licenses and artifact scan. Review changes before merge. |
+| LEG-03 | [SBOM, bundled notices and shared Apache text](../../THIRD_PARTY_NOTICES.md), [CI](../../.github/workflows/notices.yml) | Maintainer: check embedded notices and scan final artifacts. Review changes before merge. |
 | LEG-04 | Matching Nunito font and OFL copies | Confirm provenance, version and modification history. Inspect actual release archives. |
 | LEG-05 | [Privacy page](../../lib/ku_to_do_web/privacy_page.ex), `/privacy` includes contact | Operator: configure real details, review jurisdictions, publish and test anonymous and in-app access. |
 | LEG-06 | [Processing and provider register](data-inventory.md) | Privacy lead: verify legal bases, agreements, transfer safeguards, cookie use, diagnostics and applicability. |

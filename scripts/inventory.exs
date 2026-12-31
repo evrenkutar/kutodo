@@ -7,6 +7,18 @@ entries =
 if entries == [] or length(entries) != length(Regex.scan(~r/^  "/m, lock)),
   do: raise("Unhandled lock entry")
 
+# These Hex releases omit a standalone license. Recheck each new release.
+apache_sources = %{
+  {"db_connection", "2.10.3"} => :readme,
+  {"ecto", "3.15.0"} => :readme,
+  {"ecto_sql", "3.15.0"} => :readme,
+  {"elixir_make", "0.10.1"} => :readme,
+  {"file_system", "1.1.1"} => "https://github.com/falood/file_system/blob/v1.1.1/LICENSE",
+  {"postgrex", "0.23.1"} => :readme
+}
+
+apache = "deps/cc_precompiler/LICENSE"
+
 packages =
   for [_, name, version, checksum] <- entries do
     dir = "deps/#{name}"
@@ -16,7 +28,12 @@ packages =
     ^name = Map.fetch!(meta, "name")
     licenses = Map.fetch!(meta, "licenses")
     if licenses == [], do: raise("Review missing license for #{name}")
-    files = Path.wildcard("#{dir}/{LICENSE*,NOTICE*,COPYING*}") |> Enum.filter(&File.regular?/1)
+
+    files =
+      for path <- Path.wildcard("#{dir}/**/*"),
+          Path.basename(path) =~ ~r/^(licen[cs]e|notice|copying)([.-]|$)/i,
+          File.regular?(path),
+          do: path
 
     component = %{
       type: "library",
@@ -27,8 +44,38 @@ packages =
       licenses: Enum.map(licenses, &%{license: %{name: &1}})
     }
 
-    {component, files, Enum.join(licenses, ", ")}
+    texts = for path <- files, do: {path, File.read!(path)}
+
+    {status, notices} =
+      case {texts, licenses, apache_sources[{name, version}]} do
+        {[], ["Apache-2.0"], source} when source != nil ->
+          notice =
+            if source == :readme do
+              path = "#{dir}/README.md"
+              [_, section] = String.split(File.read!(path), "\n## License\n")
+              {"#{path} (License)", section}
+            else
+              {"#{name} #{version}", "Upstream license: #{source}\n"}
+            end
+
+          {"shared text: #{apache}", [notice]}
+
+        {[], _, _} ->
+          {"upstream review required", []}
+
+        _ ->
+          {"bundled text", texts}
+      end
+
+    {component, notices, Enum.join(licenses, ", "), status}
   end
+
+# The shared reference must point to the reviewed, complete text in this report.
+{^apache, text} = packages |> Enum.flat_map(&elem(&1, 1)) |> List.keyfind(apache, 0)
+
+unless :crypto.hash(:sha256, text) |> Base.encode16(case: :lower) ==
+         "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+       do: raise("Review shared Apache-2.0 license")
 
 {tracked, 0} =
   System.cmd("git", ~w(ls-files -z -- ios/KuToDo/Assets.xcassets ios/KuToDo/Fonts priv/static))
@@ -58,21 +105,26 @@ bom = %{
 }
 
 summary =
-  for {component, texts, license} <- packages do
+  for {component, _, license, status} <- packages do
     source = "https://hex.pm/packages/#{component.name}/#{component.version}"
-    status = if texts == [], do: "upstream review required", else: "bundled text"
     "#{component.name} #{component.version} | #{license} | #{status} | #{source}\n"
   end
 
 notices =
-  for {_, texts, _} <- packages, path <- texts, do: ["\n--- #{path} ---\n", File.read!(path)]
+  for {_, texts, _, _} <- packages, {path, text} <- texts, do: ["\n--- #{path} ---\n", text]
+
+argon_header = "deps/argon2_elixir/argon2/include/argon2.h"
+["/*" <> notice, _] = String.split(File.read!(argon_header), "*/", parts: 2)
 
 report = [
   "KuToDo | Hex dependency declarations (including build dependencies)\n",
   summary,
   "\nNunito\n",
   File.read!("priv/static/fonts/Nunito-OFL.txt"),
-  notices
+  notices,
+  "\n--- #{argon_header} (reference implementation, Apache-2.0 text: #{apache}) ---\n/*",
+  notice,
+  "*/\n"
 ]
 
 report =

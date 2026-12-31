@@ -108,6 +108,8 @@ For a fresh database, provision accounts on the server with `KuToDo.Accounts.reg
 
 Serve production builds over HTTPS, including on your LAN. Production session cookies require a secure connection. Set the public `KUTODO_OPERATOR`, `KUTODO_CONTACT` and `KUTODO_SERVICE_DETAILS` environment values before deployment. Include effective dates, providers, processing locations, safeguards, legal bases, retention and complaint channels in the details. Review `/privacy` and `/terms` while signed out and from iOS Preferences. On iOS these links use the selected server. The default pages describe software behavior, not a reviewed policy for your jurisdiction.
 
+For the invite-only KuToDo installation, follow the [Luxembourg and Turkey review](docs/compliance/invited-service.md) and adapt the [public notice settings](docs/compliance/invited.env.example) in the deployment environment. For other installations, supply your own operator and service details.
+
 Follow the [release checklist](docs/compliance/release-checklist.md), [account request procedure](docs/compliance/retention-policy.md), [security guide](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Local development

@@ -8,7 +8,7 @@ KuToDo supports an operator-managed Phoenix/Hologram installation with a single 
 
 The operator runs KuToDo under their own name. Current users are invited friends and family living in Luxembourg and Turkey. For this installation, set `KUTODO_CONTACT=info@kutodo.app` and test receipt of privacy requests. Other operators should supply their own contact.
 
-Review the service under Luxembourg/EU and Turkish privacy rules. Document where service decisions and administration take place, assess cross-border data flows and check whether a household exemption applies under each regime. Reassess before expanding invitations.
+Use the [Luxembourg and Turkey assessment](invited-service.md) for the current service. Document where service decisions and administration take place and reassess before expanding invitations.
 
 The current hosting choice is DigitalOcean in Frankfurt, Germany. Confirm the region, backup locations and remote access arrangements against the deployment. Review provider and notice details before moving.
 

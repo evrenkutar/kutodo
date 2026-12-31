@@ -18,3 +18,4 @@ jobs:
       - run: elixir scripts/inventory.exs --check
       - run: mix assets.deploy
       - run: HOLOGRAM_START=1 DATABASE_PATH="$RUNNER_TEMP/notices.db" mix run scripts/check_notices.exs
+      - run: MIX_ENV=test mix run --no-start scripts/check_restore.exs

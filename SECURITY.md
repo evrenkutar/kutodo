@@ -16,6 +16,8 @@ No supported-version window or response SLA has been confirmed. Before external 
 
 Approve maximum data loss and recovery time before launch. Take encrypted, access-controlled, consistent SQLite backups using the backup API or a stopped instance. Protect signing material separately. Monitor backup failures and expiry. Quarterly and after storage changes, restore to an isolated host with ingress and outbound delivery disabled. Verify integrity, foreign keys and schema. Reapply all subsequent deletions, retired names and membership changes from the separate restricted journal. Reconcile ID high-water marks to prevent offline account collisions. Invalidate restored sessions. Test with synthetic deleted and surviving users before permitting traffic. Record elapsed time, data loss, exceptions and destruction of test copies.
 
+Run `MIX_ENV=test mix run --no-start scripts/check_restore.exs` to rehearse against disposable migrated SQLite files. The drill snapshots synthetic accounts before revocation and deletion, authenticates the encrypted copy, rejects a changed copy and replays the changes after restoring. Use the production backup system separately to verify key custody, retention and recovery time.
+
 ## Incident runbook
 
 1. Assign incident lead and privacy lead. Log discovery and awareness times in UTC. Preserve minimal evidence with restricted access and chain of custody. Identify versions, affected people, records, countries, providers and ongoing exposure.
