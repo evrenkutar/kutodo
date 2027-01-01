@@ -14,7 +14,7 @@ Use the account provided by your server operator. Public registration is disable
 
 On the web, use the button beside KuToDo to open the sidebar. Select a list to switch to it, or enter a name and select **+ New list**. New lists are private.
 
-- **Organize:** Star a list to pin it above unstarred lists. Drag a row onto another row to take its position within the group. On touch screens, drag the six dots. With a keyboard, focus a list and press **Alt + Up** or **Alt + Down**. Your stars and order are personal and sync after reconnecting.
+- **Organize:** Star a list to pin it above unstarred lists. Drag a row onto another row to take its position within the group. On touch screens, drag the six dots. With a keyboard, focus a list and press **Alt + Up** or **Alt + Down**. List and task stars and ordering sync across members. Each person sees only lists they belong to.
 - **On iOS:** Tap the up and down arrows to edit lists. Drag a handle to reorder, or tap a star or swipe left to change favourites.
 - **Rename or change icons:** Open **List settings** with the gear beside the list name. Edit the name and select **Rename**. Pick an icon or select **No icon**. Everyone sees these changes.
 - **Share:** In **List settings**, enter a registered username and select **Share**. Every member is an admin, including people you invite. Any member can invite others, change settings, clean up tasks, remove anyone else (including the creator) or delete the list for everyone.
@@ -28,7 +28,7 @@ Select a task title to open its card. On iOS, tap the checkmark to finish a task
 - **Subtasks:** A checklist icon marks tasks with subtasks. Open the task to check or reopen steps. To add a step, enter a title and select **+ Add**. To delete a task and its subtasks, select **Delete task** and confirm **Delete all**.
 - **Notes:** Enter up to 4,000 characters and select **Save note**. The note appears under the title. Open the card to **Edit** or **Delete** it. Everyone on the list can read and edit notes.
 - **Assignments:** On shared lists, choose a member under **Assign to**. Select the thumbnail beside the task star to reopen the card and reassign or **Unassign**.
-- **Stars:** Select the star beside a task to move it to the top for your account. Select it again to clear it.
+- **Stars and order:** Select a task’s star to pin it for everyone on the list. Select it again to clear it. On the web, drag the ⠿ handle or focus it and press ↑ or ↓ to reorder tasks on the same page within a completion and star group.
 - **Move or clone:** Choose **Move** or **Clone**, select another list and confirm. Moving removes the original. Cloning makes an independent copy. Both include saved notes, subtasks and completion states. Assignments carry over only for members of the destination list. If offline, check the destination after syncing.
 
 ### Due dates and reminders
@@ -76,6 +76,6 @@ KuToDo uses Apple Create ML Components on device to estimate the next trip from 
 On the web, open **Lists → Import lists**. Select up to 50 Microsoft To Do JSON files (5 MB total) per batch. Each file should have one entry in `lists` containing `displayName` and `tasks`. Review the names and select **Import**.
 
 - Imports go to a new or matching private list. If only a shared list matches, you get a separate private list.
-- Open and completed tasks keep their checklist steps, each with its own checked state. High-importance tasks get a personal star.
+- Open and completed tasks keep their checklist steps, each with its own checked state. High-importance tasks get a star.
 - Duplicate titles are skipped within each list for tasks and within each parent for subtasks, ignoring case and extra whitespace.
 - To regroup steps from the earlier flat importer, select the same files again. KuToDo matches the original title sequence and preserves local checkmarks. If the sequence is incomplete or ambiguous, review separate tasks after import.

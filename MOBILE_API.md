@@ -12,13 +12,13 @@ Use the server's HTTPS origin plus `/api/v1`. Send JSON objects with `Content-Ty
 
 | Request | Body or result |
 | --- | --- |
-| `GET /lists` | `lists` in personal order and `icons` (allowed strings) |
+| `GET /lists` | `lists` in shared order filtered by membership and `icons` (allowed strings) |
 | `POST /lists` | Send `name` (1–60 characters). Returns 201 with integer `id`. |
 | `GET /lists/{id}` | Current snapshot: `list`, `members` (usernames), `pictures` (username to picture key), `tasks`, `errors` (empty) |
 | `POST /lists/{id}/actions` | Send `kind` and, where applicable, `value` as described below. |
 | `DELETE /lists/{id}` | Delete the list and its tasks for everyone. |
 
-List fields: `id`, `name`, `icon`, `owner` (username), `mine`, `shared`, `starred`. All members can administer the list. For `rename`, `icon`, `share` or `revoke`, supply the new name, icon string, or target username in `value`. For `toggle_star` (personal) or `clear_completed` (shared), omit `value`. Actions and deletion return `{"ok":true}`. Refresh after online list changes. Reconcile with the current state before retrying a lost response to a list creation or action.
+List fields: `id`, `name`, `icon`, `owner` (username), `mine`, `shared`, `starred`. All members can administer the list. List and task stars and ordering apply to everyone with access. For `rename`, `icon`, `share` or `revoke`, supply the new name, icon string, or target username in `value`. For `toggle_star` or `clear_completed`, omit `value`. Actions and deletion return `{"ok":true}`. Refresh after online list changes. Reconcile with the current state before retrying a lost response to a list creation or action.
 
 Tasks contain `id`, `title`, `done`, `starred`, `assignee` (username or null), `due_date` (shared calendar date in `YYYY-MM-DD` format or null), `note` and `subtasks`. Subtasks have the same fields except `subtasks`. Preserve ID types: a task or step created through sync uses its creation UUID for that account; other IDs are integers. Use the ID from the signed-in account's snapshot.
 
@@ -46,8 +46,8 @@ Generate a fresh UUID string for each `key` across all lists on the account. Per
 | `step` | parent task | subtask title | omit |
 | `done` | task or step | boolean | omit |
 | `set_due_date` | task or step | `YYYY-MM-DDTHH:mm`, `YYYY-MM-DD` to omit or remove time, or `""` to clear both | omit |
-| `starred` | task | boolean, personal | omit |
-| `task_order` | top-level task | `[targetTaskId, "before"]` or `[targetTaskId, "after"]` within the same list, completion and star group, personal | omit |
+| `starred` | task | boolean | omit |
+| `task_order` | top-level task | `[targetTaskId, "before"]` or `[targetTaskId, "after"]` within the same list, completion and star group | omit |
 | `assign` | task | member username or empty string to unassign | omit |
 | `note` | task | new text (up to 4,000 characters) | previous note text |
 | `move`, `clone` | task | destination list ID | `[previousNote, [stepIds...]]` |

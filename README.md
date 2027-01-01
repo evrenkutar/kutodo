@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-KuToDo is a self-hosted task manager for the web, iPhone and iPad. Share lists, assign tasks and edit notes offline. Sync when you reconnect. Each person can pin favourites and arrange their own sidebar.
+KuToDo is a self-hosted task manager for the web, iPhone and iPad. Share lists, assign tasks and edit notes offline. Sync when you reconnect. Members see the same stars and relative order for lists and tasks they share.
 
 A checklist icon beside a task title means it has subtasks. Open the task to view or update them.
 
@@ -15,12 +15,16 @@ A checklist icon beside a task title means it has subtasks. Open the task to vie
 
 Open [kutodo.app](https://kutodo.app/) or your own server. Sign in with an account from the operator, then open each list you want to use offline. Public registration is disabled.
 
-- On the web, drag a task by its ⠿ handle or focus it and press ↑ or ↓. Reorder within the same page, completion status and star group. Your order is personal and works offline.
+- On the web, drag a task by its ⠿ handle or focus it and press ↑ or ↓. Reorder within the same page, completion status and star group. Offline changes apply to everyone after sync.
 - [Share lists and manage access](docs/user-guide.md#lists-and-sharing). Everyone on a shared list is an admin.
 - [Set due dates, optional times and private iOS reminders](docs/user-guide.md#due-dates-and-reminders).
 - [Work offline and resolve sync conflicts](docs/user-guide.md#offline-use).
 - [Enable on-device shopping forecasts](docs/user-guide.md#shopping-forecasts-on-ios).
 - [Import Microsoft To Do lists](docs/user-guide.md#import-microsoft-to-do-lists).
+
+### Upgrading from personal stars and ordering
+
+Back up SQLite before upgrading. Any existing star becomes visible to all members. For each item, the migration prefers the list creator’s saved position, then the saved position from the lowest account ID. Rolling back copies the shared settings to current members. Restore the backup to recover individual preferences.
 
 ## Docker
 

@@ -12,7 +12,7 @@ Keep project rules above `<!-- hologram-start -->` so framework updates can repl
 ## Access and offline edits
 
 - Check current list membership on the server for every read and write, including queued edits. For moves and clones, check both lists. All members are admins, including members other than the creator.
-- Scope stars and sidebar order to the account. Sort starred and unstarred lists separately. Treat task content and notes as shared list data.
+- Share list and task stars and ordering across all members. Filter the shared sidebar order by membership. Sort starred and unstarred groups separately. Treat task content and notes as shared list data.
 - Share due dates across list members. Store each task or subtask's `due_date` as a nullable `YYYY-MM-DD` calendar day. Mark an unfinished item overdue only when its date precedes the viewer's local day. Recheck at midnight and on resume, including offline.
 - Keep web and iOS edits consistent with `MOBILE_API.md`. For `set_due_date`, send the date in `value` or an empty string to clear it. Support older cached tasks without `due_date`.
 - For offline edits, trace the full path through `tasks_page.ex`, `local_tasks.ex`, `priv/static/storage.js`, `sync.ex` and `tasks.ex`. Apply edits immediately, replay pending edits in order after reload and make server retries safe after a lost acknowledgement.
