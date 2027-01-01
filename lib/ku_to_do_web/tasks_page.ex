@@ -588,7 +588,7 @@ defmodule KuToDoWeb.TasksPage do
 
     value =
       case kind do
-        "set_due_date" -> params[:value] || params.event.value
+        "set_due_date" -> DueDate.value(params)
         "note" -> params[:value] || params.event["note"]
         name when name in ["move", "clone"] -> String.to_integer(params.event["destination"])
         "delete" when is_nil(parent) -> LocalTasks.children(board.detail)

@@ -22,6 +22,7 @@ List fields: `id`, `name`, `icon`, `owner` (username), `mine`, `shared`, `starre
 
 Tasks contain `id`, `title`, `done`, `starred`, `assignee` (username or null), `due_date` (shared calendar date in `YYYY-MM-DD` format or null), `note` and `subtasks`. Subtasks have the same fields except `subtasks`. Preserve ID types: a task or step created through sync uses its creation UUID for that account; other IDs are integers. Use the ID from the signed-in account's snapshot.
 
+Both levels include `due_time` (`HH:mm` or null). Treat missing times as null. Compare against each viewer's local clock, without zone conversion. Unfinished items become overdue after the specified minute or at midnight after a date-only deadline.
 Tasks and subtasks also include `created_at` and `done_at` (UTC Unix seconds, null for unknown historical times). Reopening clears `done_at`. Treat missing fields in old snapshots as null. For `add`, `step` and `done`, send an optional positive integer `occurred_at` in Unix seconds captured when queuing the edit. Reuse it on retry. The server uses receipt time for missing, invalid or future values and clamps completion to creation time at the earliest. Cloned and imported items use their insertion time.
 
 ## Ordered edits
@@ -44,7 +45,7 @@ Generate a fresh UUID string for each `key` across all lists on the account. Per
 | `add` | omit | title (1–200 characters) | omit |
 | `step` | parent task | subtask title | omit |
 | `done` | task or step | boolean | omit |
-| `set_due_date` | task or step | `YYYY-MM-DD` string without a time or time zone, or `""` to clear | omit |
+| `set_due_date` | task or step | `YYYY-MM-DDTHH:mm`, `YYYY-MM-DD` to omit or remove time, or `""` to clear both | omit |
 | `starred` | task | boolean, personal | omit |
 | `assign` | task | member username or empty string to unassign | omit |
 | `note` | task | new text (up to 4,000 characters) | previous note text |

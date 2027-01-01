@@ -57,6 +57,7 @@ defmodule KuToDoWeb.LocalTasks do
         starred: false,
         assignee: nil,
         due_date: nil,
+        due_time: nil,
         note: "",
         subtasks: []
       }
@@ -117,8 +118,10 @@ defmodule KuToDoWeb.LocalTasks do
     %{task | subtasks: update(task.subtasks, child)}
   end
 
-  defp change(task, %{kind: "set_due_date", value: date}),
-    do: Map.put(task, :due_date, if(date != "", do: date))
+  defp change(task, %{kind: "set_due_date", value: value}) do
+    [date | times] = String.split(value, "T")
+    Map.merge(task, %{due_date: if(date != "", do: date), due_time: List.first(times)})
+  end
 
   defp change(task, %{kind: "note", value: note}), do: %{task | note: note}
 

@@ -16,7 +16,7 @@ A checklist icon beside a task title means it has subtasks. Open the task to vie
 Open [kutodo.app](https://kutodo.app/) or your own server. Sign in with an account from the operator, then open each list you want to use offline. Public registration is disabled.
 
 - [Share lists and manage access](docs/user-guide.md#lists-and-sharing). Everyone on a shared list is an admin.
-- [Set due dates and private iOS reminders](docs/user-guide.md#due-dates-and-reminders).
+- [Set due dates, optional times and private iOS reminders](docs/user-guide.md#due-dates-and-reminders).
 - [Work offline and resolve sync conflicts](docs/user-guide.md#offline-use).
 - [Enable on-device shopping forecasts](docs/user-guide.md#shopping-forecasts-on-ios).
 - [Import Microsoft To Do lists](docs/user-guide.md#import-microsoft-to-do-lists).

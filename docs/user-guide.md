@@ -33,7 +33,7 @@ Select a task title to open its card. On iOS, tap the checkmark to finish a task
 
 ### Due dates and reminders
 
-Open a task or subtask and choose **Due date** to set, change or clear its date, even offline. Everyone on the list sees the same date. Unfinished items show **Overdue** starting the following day in your local time zone.
+Open a task or subtask and choose **Due date**, then optionally set a time. You can clear the time alone or clear both by removing the date, even offline. Everyone sees the same clock time in their own time zone. Unfinished items show **Overdue** after the selected minute, or the following day if you set only a date.
 
 On iOS, turn on **Remind me** under **Due date**, choose a local time and tap **Save**. Allow notifications when prompted. Expand a notification and choose **Snooze 10 minutes** to get another alert without changing the date.
 
