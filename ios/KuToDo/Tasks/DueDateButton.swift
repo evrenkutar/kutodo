@@ -9,7 +9,9 @@ struct DueDateLabel: View {
                 if let day = task.dueDay {
                     let overdue = task.isOverdue(at: context.date)
                     let date = day.formatted(date: .abbreviated, time: .omitted)
-                    Label(overdue ? "Overdue · \(date)" : "Due \(date)", systemImage: "calendar")
+                    let time = task.dueClock.map { $0.formatted(date: .omitted, time: .shortened) }
+                    let deadline = time.map { "\(date) · \($0)" } ?? date
+                    Label(overdue ? "Overdue · \(deadline)" : "Due \(deadline)", systemImage: "calendar")
                         .nunito(.caption1, weight: overdue ? 600 : 400)
                         .foregroundStyle(overdue ? Color.red : Color.secondary)
                 }
@@ -24,6 +26,8 @@ struct DueDateButton: View {
     @Environment(Store.self) private var store
     @State private var editing = false
     @State private var selection = Date.now
+    @State private var timed = false
+    @State private var dueTime = Date.now
     @State private var enabled = false
     @State private var time = Date.now
     @State private var saving = false
@@ -34,6 +38,8 @@ struct DueDateButton: View {
     var body: some View {
         Button {
             selection = task.dueDay ?? .now
+            timed = task.dueTime != nil
+            dueTime = task.dueClock ?? .now
             enabled = reminder != nil
             time = reminder?.fireDate() ?? Date.now.addingTimeInterval(3600)
             problem = nil
@@ -59,12 +65,16 @@ struct DueDateButton: View {
                     Section(task.title) {
                         DatePicker("Due date", selection: $selection, displayedComponents: .date)
                             .datePickerStyle(.graphical)
+                        Toggle("Include time", isOn: $timed)
+                        if timed {
+                            DatePicker("Due time", selection: $dueTime, displayedComponents: .hourAndMinute)
+                        }
                     }
                     if !task.done {
                         Section("On this device") {
                             Toggle("Remind me", isOn: $enabled)
                             if enabled {
-                                DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                                DatePicker("Reminder time", selection: $time, displayedComponents: .hourAndMinute)
                                 if let reminder, let fire = reminder.fireDate() {
                                     if fire <= .now {
                                         Button("Snooze 10 minutes") {
@@ -103,6 +113,7 @@ struct DueDateButton: View {
     }
 
     private func save(_ date: String?) {
+        let deadlineTime = date != nil && timed ? Todo.clockFormat().format(dueTime) : nil
         saving = true
         Task {
             defer { saving = false }
@@ -114,6 +125,9 @@ struct DueDateButton: View {
                                              hour: clock.hour ?? 0, minute: clock.minute ?? 0)
                     if let existing = reminder, existing.day == date,
                        let fire = existing.fireDate(), Calendar.current.isDate(fire, equalTo: time, toGranularity: .minute) {
+                        if task.dueTime != deadlineTime {
+                            try store.saveDueDate(date, time: deadlineTime, reminder: existing, task: task, list: list)
+                        }
                         editing = false
                         return
                     }
@@ -131,7 +145,7 @@ struct DueDateButton: View {
                     }
                     alert = candidate
                 }
-                try store.saveDueDate(date, reminder: alert, task: task, list: list)
+                try store.saveDueDate(date, time: deadlineTime, reminder: alert, task: task, list: list)
                 editing = false
             } catch { problem = error.localizedDescription }
         }

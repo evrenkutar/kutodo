@@ -111,19 +111,21 @@ final class Store {
         catch { message = error.localizedDescription }
     }
 
-    func saveDueDate(_ date: String?, reminder: Reminder?, task: Todo, list: Int) throws {
+    func saveDueDate(_ date: String?, time: String?, reminder: Reminder?, task: Todo, list: Int) throws {
         guard !signingOut, let account, !account.session.expired,
               data.catalog.lists.contains(where: { $0.id == list }),
               let board = data.board(list), board.tasks.contains(where: {
                   $0 == task || $0.steps.contains(task)
               }) else { throw APIError.unavailable }
+        let changed = date != task.dueDate || time != task.dueTime
         try commit { workspace in
-            if date != task.dueDate {
-                workspace.pending.append(Edit(.dueDate(task.id, date), in: list))
+            if changed {
+                let value = date.map { $0 + (time.map { "T" + $0 } ?? "") }
+                workspace.pending.append(Edit(.dueDate(task.id, value), in: list))
             }
             workspace.setReminder(reminder, for: task.id, in: list)
         }
-        if date != task.dueDate { scheduleRefresh() }
+        if changed { scheduleRefresh() }
     }
 
     func snooze(_ id: String) {

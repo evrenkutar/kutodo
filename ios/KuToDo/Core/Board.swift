@@ -22,9 +22,9 @@ struct Board: Codable, Equatable, Sendable {
             }
         case .dueDate(let id, let date):
             if let i = index(id) {
-                tasks[i].dueDate = date
+                tasks[i].setDeadline(date)
             } else if let (i, j) = stepIndex(id) {
-                tasks[i].subtasks?[j].dueDate = date
+                tasks[i].subtasks?[j].setDeadline(date)
             }
         case .starred(let id, let flag):
             guard let i = index(id), tasks[i].starred != flag else { return }
