@@ -8,9 +8,17 @@ struct StepRow: View {
     var body: some View {
         HStack {
             CheckButton(task: step, list: list)
-            VStack(alignment: .leading, spacing: 4) {
+            if step.dueDate == nil {
                 Text(step.title).strikethrough(step.done)
-                DueDateButton(task: step, list: list).nunito(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                DueDateButton(task: step, list: list)
+                    .labelStyle(.iconOnly)
+                    .accessibilityHint(step.title)
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(step.title).strikethrough(step.done)
+                    DueDateButton(task: step, list: list).nunito(.subheadline)
+                }
             }
         }
         .swipeActions(allowsFullSwipe: false) {

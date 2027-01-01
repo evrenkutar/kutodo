@@ -205,16 +205,18 @@ defmodule KuToDoWeb.TasksPage do
                       <ul aria-label={"Subtasks of " <> @board.detail.title}>
                         {%for step <- steps}
                           <li class="task-row flex-wrap">
-                            <label>
-                              <input type="checkbox" checked={step.done} $change={:queue, kind: "done", parent: @board.detail.id, id: step.id, value: !step.done} />
-                              <span>{step.title}</span>
-                            </label>
+                          <input type="checkbox" aria-label={step.title} checked={step.done} $change={:queue, kind: "done", parent: @board.detail.id, id: step.id, value: !step.done} />
+                          <span class="min-w-0 flex-1 px-3 wrap-anywhere">{step.title}</span>
                             <button class="delete" title="Delete subtask" aria-label={"Delete subtask " <> step.title} $click={:queue, kind: "delete", parent: @board.detail.id, id: step.id, value: []}>
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6" /></svg>
                             </button>
-                            <details class="mb-2 min-w-0 basis-full pl-7">
-                              <summary class="cursor-pointer py-1 font-medium text-pine">
-                                {%if step[:due_date]}<DueDate task={step} today={@today} />{%else}Set due date{/if}
+                          <details class="min-w-0 open:basis-full">
+                            <summary class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 text-pine [&::-webkit-details-marker]:hidden" title="Set due date">
+                              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                                <rect x="3" y="5" width="18" height="16" rx="2" />
+                                <path d="M7 3v4M17 3v4M3 10h18" />
+                              </svg>
+                              {%if step[:due_date]}<DueDate task={step} today={@today} />{%else}<span class="sr-only">Set due date for {step.title}</span>{/if}
                               </summary>
                               <DueDate task={step} today={@today} edit={true} parent={@board.detail.id} />
                             </details>
