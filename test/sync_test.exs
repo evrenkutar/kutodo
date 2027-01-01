@@ -153,10 +153,22 @@ defmodule KuToDo.SyncTest do
     {:ok, member} = Accounts.register("member", Base.encode64(:crypto.strong_rand_bytes(18)))
     Tasks.edit(ctx.user, ctx.list, {:share, "member"})
     Tasks.edit(ctx.user, ctx.list, {:add, "Book"})
-    [%{id: id, due_date: nil}] = Tasks.workspace(member, ctx.list).tasks
-    assert [] = Sync.push(member, ctx.list, [op("set_due_date", id, "2028-02-29")])
+    [%{id: id, due_date: nil, due_time: nil}] = Tasks.workspace(member, ctx.list).tasks
+    assert [] = Sync.push(member, ctx.list, [op("set_due_date", id, "2028-02-29T15:20")])
 
-    for value <- [nil, true, "2027-02-29", "0000-01-01", "2028-3-1", "2028-02-29T12:00:00Z"] do
+    for value <- [
+          nil,
+          true,
+          "2027-02-29",
+          "0000-01-01",
+          "2028-3-1",
+          "2028-02-29T12:00:00Z",
+          "2028-02-29T24:00",
+          "2028-02-29T00:60",
+          "2028-02-29T9:00",
+          "2027-02-29T09:00",
+          "09:00"
+        ] do
       assert [_] = Sync.push(member, ctx.list, [op("set_due_date", id, value)])
     end
 
@@ -165,7 +177,9 @@ defmodule KuToDo.SyncTest do
     assert [_] = Sync.push(member, other, [clear])
     Tasks.edit(ctx.user, ctx.list, {:revoke, "member"})
     assert [_] = Sync.push(member, ctx.list, [clear])
-    assert [%{due_date: "2028-02-29"}] = Tasks.workspace(ctx.user, ctx.list).tasks
+
+    assert [%{due_date: "2028-02-29", due_time: "15:20"}] =
+             Tasks.workspace(ctx.user, ctx.list).tasks
   end
 
   test "clone and move include the checklist, resolve local ids and tolerate retries", ctx do
@@ -180,8 +194,8 @@ defmodule KuToDo.SyncTest do
     edits = [
       task,
       step,
-      op("set_due_date", id, "2028-03-01"),
-      op("set_due_date", step["key"], "2028-02-29"),
+      op("set_due_date", id, "2028-03-01T00:00"),
+      op("set_due_date", step["key"], "2028-02-29T23:59"),
       op("done", step["key"], true),
       op("done", id, true),
       op("starred", id, true),
@@ -199,7 +213,10 @@ defmodule KuToDo.SyncTest do
              note: "Bus",
              done: true,
              due_date: "2028-03-01",
-             subtasks: [%{title: "Tickets", done: true, due_date: "2028-02-29"}]
+             due_time: "00:00",
+             subtasks: [
+               %{title: "Tickets", done: true, due_date: "2028-02-29", due_time: "23:59"}
+             ]
            } = copy
 
     refute copy.id == original.id

@@ -111,26 +111,46 @@ defmodule KuToDoWeb.MobileAPITest do
     path = "/lists/#{list}"
     add = %{key: Ecto.UUID.generate(), kind: "add", value: "Trip"}
     step = %{key: Ecto.UUID.generate(), kind: "step", id: add.key, value: "Book"}
-    due = %{key: Ecto.UUID.generate(), kind: "set_due_date", id: add.key, value: "2028-03-01"}
-    early = %{due | key: Ecto.UUID.generate(), id: step.key, value: "2028-02-29"}
+
+    due = %{
+      key: Ecto.UUID.generate(),
+      kind: "set_due_date",
+      id: add.key,
+      value: "2028-03-01T09:00"
+    }
+
+    early = %{due | key: Ecto.UUID.generate(), id: step.key, value: "2028-02-29T18:45"}
     edits = %{operations: [add, step, due, early]}
     assert {200, %{"errors" => []}} = request(:post, path <> "/sync", token, edits)
 
     assert {200,
             %{
               "tasks" => [
-                %{"due_date" => "2028-03-01", "subtasks" => [%{"due_date" => "2028-02-29"}]}
+                %{
+                  "due_date" => "2028-03-01",
+                  "due_time" => "09:00",
+                  "subtasks" => [%{"due_date" => "2028-02-29", "due_time" => "18:45"}]
+                }
               ]
             }} =
              request(:get, path, token)
 
+    all_day = %{due | key: Ecto.UUID.generate(), value: "2028-03-01"}
     clear = %{early | key: Ecto.UUID.generate(), value: ""}
 
     assert {200, %{"errors" => []}} =
-             request(:post, path <> "/sync", token, %{operations: [clear]})
+             request(:post, path <> "/sync", token, %{operations: [all_day, clear]})
 
     assert {200,
-            %{"tasks" => [%{"due_date" => "2028-03-01", "subtasks" => [%{"due_date" => nil}]}]}} =
+            %{
+              "tasks" => [
+                %{
+                  "due_date" => "2028-03-01",
+                  "due_time" => nil,
+                  "subtasks" => [%{"due_date" => nil, "due_time" => nil}]
+                }
+              ]
+            }} =
              request(:post, path <> "/sync", token, edits)
   end
 

@@ -101,7 +101,7 @@ defmodule KuToDo.Tasks do
     sql = """
     SELECT COALESCE(parent.operation, t.parent_id), COALESCE(r.operation, t.id),
            t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
-           t.due_date, CASE WHEN ? OR t.id = ? THEN t.note END, t.created_at, t.done_at
+           t.due_date, t.due_time, CASE WHEN ? OR t.id = ? THEN t.note END, t.created_at, t.done_at
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
@@ -116,7 +116,8 @@ defmodule KuToDo.Tasks do
 
     groups =
       Enum.group_by(rows, &hd/1, fn row ->
-        [_, id, title, done, assignee, starred, due_date, note, created_at, done_at] = row
+        [_, id, title, done, assignee, starred, due_date, due_time, note, created_at, done_at] =
+          row
 
         %{
           id: id,
@@ -127,6 +128,7 @@ defmodule KuToDo.Tasks do
           assignee: assignee,
           starred: starred == 1,
           due_date: due_date,
+          due_time: due_time,
           note: note
         }
       end)
@@ -193,17 +195,15 @@ defmodule KuToDo.Tasks do
   end
 
   defp apply_change(list_id, {:set_due_date, id, value}, _) when is_integer(id) do
-    if value == "" or
-         (is_binary(value) and byte_size(value) == 10 and
-            match?({:ok, %Date{year: year}} when year > 0, Date.from_iso8601(value))) do
-      sql = "UPDATE tasks SET due_date = NULLIF(?, '') WHERE list_id = ? AND id = ?"
+    with {:ok, date, time} <- parse_due(value) do
+      sql = "UPDATE tasks SET due_date = ?, due_time = ? WHERE list_id = ? AND id = ?"
 
-      case Repo.query!(sql, [value, list_id, id]).num_rows do
+      case Repo.query!(sql, [date, time, list_id, id]).num_rows do
         1 -> {:ok, list_id}
         _ -> @denied
       end
     else
-      {:error, "Use a valid due date in YYYY-MM-DD format."}
+      _ -> {:error, "Use YYYY-MM-DD or YYYY-MM-DDTHH:mm for the due date."}
     end
   end
 
@@ -435,16 +435,16 @@ defmodule KuToDo.Tasks do
 
   defp transfer(:clone, list, id, target) do
     parent = """
-    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, created_at, done_at)
-    SELECT ?1, title, note, due_date, done, #{@assignee}, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, due_time, done, assignee_id, created_at, done_at)
+    SELECT ?1, title, note, due_date, due_time, done, #{@assignee}, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
     WHERE list_id = ?2 AND id = ?3 RETURNING id
     """
 
     [[copy]] = Repo.query!(parent, [target, list, id]).rows
 
     steps = """
-    INSERT INTO tasks (list_id, title, note, due_date, done, assignee_id, parent_id, created_at, done_at)
-    SELECT ?1, title, note, due_date, done, #{@assignee}, ?4, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
+    INSERT INTO tasks (list_id, title, note, due_date, due_time, done, assignee_id, parent_id, created_at, done_at)
+    SELECT ?1, title, note, due_date, due_time, done, #{@assignee}, ?4, unixepoch(), CASE WHEN done THEN unixepoch() END FROM tasks
     WHERE list_id = ?2 AND parent_id = ?3 ORDER BY id
     """
 
@@ -465,6 +465,23 @@ defmodule KuToDo.Tasks do
       _ -> @denied
     end
   end
+
+  defp parse_due(""), do: {:ok, nil, nil}
+
+  defp parse_due(<<date::binary-size(10), "T", time::binary-size(5)>>) do
+    with {:ok, ^date, nil} <- parse_due(date),
+         {:ok, _} <- Time.from_iso8601(time <> ":00") do
+      {:ok, date, time}
+    end
+  end
+
+  defp parse_due(<<date::binary-size(10)>>) do
+    with {:ok, %Date{year: year}} when year > 0 <- Date.from_iso8601(date) do
+      {:ok, date, nil}
+    end
+  end
+
+  defp parse_due(_), do: :error
 
   defp text(value, limit) do
     with true <- is_binary(value) and byte_size(value) <= 4096 and String.valid?(value),
