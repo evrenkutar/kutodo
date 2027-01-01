@@ -442,7 +442,7 @@ defmodule KuToDoWeb.TasksPage do
                 {%if tasks != [] and !(done and @hidden_done[0])}
                   <ul class="tasks" id={if(done, do: "completed-tasks", else: "open-tasks")}>
                     {%for task <- tasks}
-                      <li class="task-row flex-wrap">
+                      <li class="task-row flex-wrap" data-task={task.id} data-group={if(task.starred, do: "starred", else: "other")}>
                         <input type="checkbox" aria-label={task.title} checked={task.done} $change={:queue, kind: "done", id: task.id, value: !task.done} />
                         <button class="task-title" aria-haspopup="dialog" $click={:open_task, task: task}>
                           <span>{task.title}</span>
@@ -458,6 +458,9 @@ defmodule KuToDoWeb.TasksPage do
                             </span>
                           {/if}
                         </button>
+                        {%if length(tasks) > 1}
+                          <button type="button" class="task-grip grid size-9 touch-none cursor-grab place-items-center rounded-lg text-muted select-none hover:bg-mint active:cursor-grabbing" aria-label={"Reorder " <> task.title} title="Drag or use up and down arrows" aria-keyshortcuts="ArrowUp ArrowDown">⠿</button>
+                        {/if}
                         <button class="star" aria-label={"Star task " <> task.title} aria-pressed={if(task.starred, do: "true", else: "false")} title="Star task" $click={:queue, kind: "starred", id: task.id, value: !task.starred}>
                           {if(task.starred, do: "★", else: "☆")}
                         </button>

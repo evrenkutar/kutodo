@@ -32,6 +32,37 @@ defmodule KuToDoWeb.LocalTasks do
     %{board | lists: ordered || board.lists}
   end
 
+  def replay(%{kind: "task_order", id: id, value: [target, side]}, board) do
+    source = find(board.tasks, id)
+    destination = find(board.tasks, target)
+
+    if source && destination && id != target && source.done == destination.done &&
+         source.starred == destination.starred do
+      tasks =
+        Enum.map(board.tasks, fn [done, rows] ->
+          ordered =
+            :lists.foldl(
+              fn row, acc ->
+                cond do
+                  row.id == id -> acc
+                  row.id != target -> [row | acc]
+                  side == "before" -> [row, source | acc]
+                  true -> [source, row | acc]
+                end
+              end,
+              [],
+              rows
+            )
+
+          [done, :lists.reverse(ordered)]
+        end)
+
+      %{board | tasks: tasks}
+    else
+      board
+    end
+  end
+
   def replay(%{kind: "clone"}, board), do: board
 
   def replay(op, board) do

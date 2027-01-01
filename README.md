@@ -15,6 +15,7 @@ A checklist icon beside a task title means it has subtasks. Open the task to vie
 
 Open [kutodo.app](https://kutodo.app/) or your own server. Sign in with an account from the operator, then open each list you want to use offline. Public registration is disabled.
 
+- On the web, drag a task by its ⠿ handle or focus it and press ↑ or ↓. Reorder within the same page, completion status and star group. Your order is personal and works offline.
 - [Share lists and manage access](docs/user-guide.md#lists-and-sharing). Everyone on a shared list is an admin.
 - [Set due dates, optional times and private iOS reminders](docs/user-guide.md#due-dates-and-reminders).
 - [Work offline and resolve sync conflicts](docs/user-guide.md#offline-use).

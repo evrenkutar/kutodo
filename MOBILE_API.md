@@ -47,6 +47,7 @@ Generate a fresh UUID string for each `key` across all lists on the account. Per
 | `done` | task or step | boolean | omit |
 | `set_due_date` | task or step | `YYYY-MM-DDTHH:mm`, `YYYY-MM-DD` to omit or remove time, or `""` to clear both | omit |
 | `starred` | task | boolean, personal | omit |
+| `task_order` | top-level task | `[targetTaskId, "before"]` or `[targetTaskId, "after"]` within the same list, completion and star group, personal | omit |
 | `assign` | task | member username or empty string to unassign | omit |
 | `note` | task | new text (up to 4,000 characters) | previous note text |
 | `move`, `clone` | task | destination list ID | `[previousNote, [stepIds...]]` |

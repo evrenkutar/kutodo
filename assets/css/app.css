@@ -168,6 +168,8 @@
     contain-intrinsic-block-size: auto 2.25rem;
   }
   .tasks > .task-row > .star { @apply size-9; }
+  .task-row[data-insert=before] { @apply border-t-pine; box-shadow: 0 -2px var(--color-pine); }
+  .task-row[data-insert=after] { @apply border-b-pine; box-shadow: 0 2px var(--color-pine); }
   .task-title { @apply flex min-h-9 min-w-0 flex-1 touch-manipulation items-center justify-between gap-2 px-2 py-0.5 text-left leading-5 wrap-anywhere hover:bg-paper active:bg-mint; }
   input:checked + .task-title > span:first-child { @apply text-muted line-through; }
   .subtasks { @apply mt-2 text-sm; }

@@ -281,6 +281,61 @@ window.KuStore = (() => {
     const build = encodeURIComponent(page?.getAttribute('src') || 'dev');
     navigator.serviceWorker.register('/worker.js?build=' + build).catch(() => {});
   });
+  // Keep pointer capture and hit testing in the browser. Queue one edit on drop.
+  const taskId = row => Number(row.dataset.task) || row.dataset.task;
+  function destination(source, row) {
+    if (!row || row === source || row.parentElement !== source.parentElement ||
+        row.dataset.group !== source.dataset.group) return null;
+    return source.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? 'after' : 'before';
+  }
+
+  function reorder(source, row) {
+    const side = destination(source, row);
+    if (side && source.isConnected) {
+      dispatch('queue', {kind: 'task_order', id: taskId(source), value: [taskId(row), side]});
+    }
+  }
+
+  document.addEventListener('keydown', event => {
+    if (!event.target.matches('.task-grip') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const source = event.target.closest('[data-task]');
+    reorder(source, event.key === 'ArrowUp' ? source.previousElementSibling : source.nextElementSibling);
+  });
+
+  document.addEventListener('pointerdown', event => {
+    const handle = event.target.closest('.task-grip');
+    if (!handle || !event.isPrimary || event.button !== 0) return;
+    const source = handle.closest('[data-task]');
+    const controller = new AbortController();
+    const options = {signal: controller.signal};
+    let marked;
+    function clear() {
+      if (marked) delete marked.dataset.insert;
+      marked = null;
+    }
+    function hit(e) {
+      return document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-task]');
+    }
+    handle.setPointerCapture(event.pointerId);
+    handle.addEventListener('pointermove', e => {
+      if (e.pointerId !== event.pointerId) return;
+      clear();
+      const row = hit(e);
+      const side = destination(source, row);
+      if (side) {
+        marked = row;
+        row.dataset.insert = side;
+      }
+    }, options);
+    handle.addEventListener('pointerup', e => {
+      if (e.pointerId === event.pointerId) reorder(source, hit(e));
+    }, options);
+    handle.addEventListener('lostpointercapture', () => {
+      clear();
+      controller.abort();
+    }, options);
+  });
   return {start, key, enqueue, select, refresh,
     canSignOut: () => edits().length === 0 && (!issues().length || confirm('Discard unsynced copies and sign out?')),
     dismiss: () => keys(scope() + 'issue:').forEach(remove)};
