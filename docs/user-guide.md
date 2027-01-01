@@ -25,7 +25,7 @@ On the web, use the button beside KuToDo to open the sidebar. Select a list to s
 
 Select a task title to open its card. On iOS, tap the checkmark to finish a task.
 
-- **Subtasks:** Enter a title and select **+ Add**. Check or reopen steps in the card or beneath the parent. To delete a task and its subtasks, select **Delete task** and confirm **Delete all**.
+- **Subtasks:** A checklist icon marks tasks with subtasks. Open the task to check or reopen steps. To add a step, enter a title and select **+ Add**. To delete a task and its subtasks, select **Delete task** and confirm **Delete all**.
 - **Notes:** Enter up to 4,000 characters and select **Save note**. The note appears under the title. Open the card to **Edit** or **Delete** it. Everyone on the list can read and edit notes.
 - **Assignments:** On shared lists, choose a member under **Assign to**. Select the thumbnail beside the task star to reopen the card and reassign or **Unassign**.
 - **Stars:** Select the star beside a task to move it to the top for your account. Select it again to clear it.

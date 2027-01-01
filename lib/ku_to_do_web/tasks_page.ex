@@ -446,6 +446,11 @@ defmodule KuToDoWeb.TasksPage do
                         <input type="checkbox" aria-label={task.title} checked={task.done} $change={:queue, kind: "done", id: task.id, value: !task.done} />
                         <button class="task-title" aria-haspopup="dialog" $click={:open_task, task: task}>
                           <span>{task.title}</span>
+                          {%if task.subtasks != []}
+                            <svg role="img" aria-label="Has subtasks" class="ml-auto size-5 shrink-0 text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                              <path d="M2 6l2 2 4-4M11 6h11M2 16l2 2 4-4M11 16h11" />
+                            </svg>
+                          {/if}
                           {%if task.assignee}
                             <span title={"Assigned to " <> task.assignee}>
                               <span class="sr-only">Assigned to {task.assignee}</span>
@@ -461,23 +466,6 @@ defmodule KuToDoWeb.TasksPage do
                         {/if}
                         {%if task.note && task.note != ""}
                           <span class="min-w-0 basis-full pr-3 pb-1 pl-8 text-sm leading-4 whitespace-pre-wrap text-muted wrap-anywhere">{task.note}</span>
-                        {/if}
-                        {%if task.subtasks != []}
-                          <ul class="subtasks mt-0 min-w-0 basis-full pl-8" aria-label={"Subtasks of " <> task.title}>
-                            {%for [_, steps] <- task.subtasks}
-                              {%for step <- steps}
-                                <li>
-                                  <label>
-                                    <input type="checkbox" checked={step.done} $change={:queue, kind: "done", parent: task.id, id: step.id, value: !step.done} />
-                                    <span>{step.title}</span>
-                                  </label>
-                                  {%if step[:due_date]}
-                                    <div class="pl-7"><DueDate task={step} today={@today} /></div>
-                                  {/if}
-                                </li>
-                              {/for}
-                            {/for}
-                          </ul>
                         {/if}
                       </li>
                     {/for}

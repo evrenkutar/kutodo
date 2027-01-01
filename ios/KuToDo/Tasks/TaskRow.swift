@@ -14,7 +14,14 @@ struct TaskRow: View {
                 CheckButton(task: task, list: list)
                 Button { selection = task.id } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(task.title).strikethrough(task.done)
+                        HStack {
+                            Text(task.title).strikethrough(task.done)
+                            if !task.steps.isEmpty {
+                                Label("Has subtasks", systemImage: "checklist")
+                                    .labelStyle(.iconOnly)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                         DueDateLabel(task: task)
                         if !task.note.isEmpty {
                             Text(task.note).nunito(.subheadline).foregroundStyle(.secondary).lineLimit(3)
@@ -40,16 +47,6 @@ struct TaskRow: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityHint(task.title)
-            }
-            ForEach(task.steps) { step in
-                HStack {
-                    CheckButton(task: step, list: list)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(step.title).strikethrough(step.done).nunito(.subheadline)
-                        DueDateLabel(task: step)
-                    }
-                }
-                .padding(.leading, 32)
             }
         }
         .padding(4)

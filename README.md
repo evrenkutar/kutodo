@@ -7,6 +7,8 @@
 
 KuToDo is a self-hosted task manager for the web, iPhone and iPad. Share lists, assign tasks and edit notes offline. Sync when you reconnect. Each person can pin favourites and arrange their own sidebar.
 
+A checklist icon beside a task title means it has subtasks. Open the task to view or update them.
+
 [User guide](docs/user-guide.md) · [Self-host with Docker](#docker) · [Build for iOS](#native-iphone-and-ipad-app) · [Develop locally](#local-development) · [Mobile API](MOBILE_API.md)
 
 ## Use KuToDo
