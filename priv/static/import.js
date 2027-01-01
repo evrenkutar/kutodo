@@ -25,8 +25,8 @@ document.addEventListener("change", async ({target}) => {
   if (!files.length) return;
 
   const error = form.querySelector("[role=alert]");
-  if (files.length > 50 || files.reduce((sum, file) => sum + file.size, 0) > 5_000_000) {
-    error.textContent = "Choose up to 50 JSON files, 5 MB total.";
+  if (files.length > 50 || files.reduce((sum, file) => sum + file.size, 0) > 20_000_000) {
+    error.textContent = "Choose up to 50 JSON files, 20 MB total.";
     error.hidden = false;
     return;
   }
@@ -49,7 +49,13 @@ document.addEventListener("change", async ({target}) => {
     }
   }
 
-  form.elements.export_data.value = JSON.stringify({lists}, importFields);
+  const payload = JSON.stringify({lists}, importFields);
+  if (new Blob([payload]).size > 5_000_000 || new Blob([JSON.stringify(payload)]).size > 7_900_000) {
+    error.textContent = "Too much task data. Choose fewer files and import the rest separately.";
+    error.hidden = false;
+    return;
+  }
+  form.elements.export_data.value = payload;
   form.querySelector("[aria-live]").textContent = lists.map(list => list.displayName).join(" · ");
   form.querySelector("button[type=submit]").disabled = false;
 });

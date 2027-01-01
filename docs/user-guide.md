@@ -73,7 +73,7 @@ KuToDo uses Apple Create ML Components on device to estimate the next trip from 
 
 ## Import Microsoft To Do lists
 
-On the web, open **Lists → Import lists**. Select up to 50 Microsoft To Do JSON files (5 MB total) per batch. Each file should have one entry in `lists` containing `displayName` and `tasks`. Review the names and select **Import**.
+On the web, open **Lists → Import lists**. Select up to 50 Microsoft To Do JSON files (20 MB total). Each file should have one entry in `lists` containing `displayName` and `tasks`. Review the names and select **Import**. If the selected fields exceed 5 MB, import fewer files at a time. Task and step titles can be up to 255 characters.
 
 - Imports go to a new or matching private list. If only a shared list matches, you get a separate private list.
 - Open and completed tasks keep their checklist steps, each with its own checked state. High-importance tasks get a star.

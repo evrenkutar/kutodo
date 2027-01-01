@@ -140,6 +140,7 @@ defmodule KuToDo.Tasks do
 
   def list_name(value), do: text(value, 60)
   def task_title(value), do: text(value, 200)
+  def imported_title(value), do: text(value, 255)
 
   def create_list(user_id, name) when is_integer(user_id) do
     with {:ok, name} <- list_name(name) do

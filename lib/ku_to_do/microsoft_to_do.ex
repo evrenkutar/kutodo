@@ -3,7 +3,7 @@ defmodule KuToDo.MicrosoftToDo do
   alias KuToDo.{Repo, Tasks}
 
   @invalid {:error, "Choose valid Microsoft To Do JSON files. No lists were imported."}
-  @limit {:error, "Choose up to 50 JSON files, 5 MB total."}
+  @limit {:error, "Choose up to 50 lists with up to 5 MB of import data."}
 
   def import_lists(user_id, json) when is_integer(user_id) and is_binary(json) do
     with true <- byte_size(json) <= 5_000_000,
@@ -63,7 +63,7 @@ defmodule KuToDo.MicrosoftToDo do
   defp step(_, _), do: :invalid
 
   defp item(title, done, starred, parent) do
-    case Tasks.task_title(title) do
+    case Tasks.imported_title(title) do
       {:ok, title} ->
         %{title: title, key: key(title), done: done, starred: starred, parent: parent}
 

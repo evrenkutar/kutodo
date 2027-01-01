@@ -20,7 +20,7 @@ Open [kutodo.app](https://kutodo.app/) or your own server. Sign in with an accou
 - [Set due dates, optional times and private iOS reminders](docs/user-guide.md#due-dates-and-reminders).
 - [Work offline and resolve sync conflicts](docs/user-guide.md#offline-use).
 - [Enable on-device shopping forecasts](docs/user-guide.md#shopping-forecasts-on-ios).
-- [Import Microsoft To Do lists](docs/user-guide.md#import-microsoft-to-do-lists).
+- [Import Microsoft To Do lists](docs/user-guide.md#import-microsoft-to-do-lists) in batches of up to 50 files (20 MB total, 5 MB of selected fields).
 
 ### Upgrading from personal stars and ordering
 

@@ -114,7 +114,7 @@ defmodule KuToDoWeb.TasksPage do
         <form method="post" $submit={:request, operation: :import_lists}>
           <label for="exports" class="font-semibold">Choose JSON files</label>
           <input id="exports" type="file" accept=".json,application/json" multiple required />
-          <small>One list per file. Up to 50 files, 5 MB total.</small>
+          <small>One list per file. Up to 50 files, 20 MB total, 5 MB of import data.</small>
           <p aria-live="polite" class="max-h-28 overflow-y-auto text-sm wrap-anywhere"></p>
           <input type="hidden" name="export_data" />
           <p role="alert" class="wrap-anywhere" hidden></p>

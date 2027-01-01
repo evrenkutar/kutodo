@@ -15,6 +15,15 @@ defmodule KuToDo.MicrosoftToDoTest do
   defp task(title), do: %{title: title, status: "notStarted"}
   defp export(lists), do: Jason.encode!(%{lists: lists})
 
+  test "preserves long Microsoft task and step titles", %{user: user} do
+    title = String.duplicate("a", 252)
+    step = String.duplicate("ü", 255)
+    item = Map.put(task(title), :checklistItems, [%{displayName: step, isChecked: false}])
+    json = export([list("Long", [item])])
+    assert {:ok, %{first: id}} = MicrosoftToDo.import_lists(user, json)
+    assert [%{title: ^title, subtasks: [%{title: ^step}]}] = Tasks.workspace(user, id).tasks
+  end
+
   test "tasks and checklist steps each keep their own completion state", %{user: user} do
     steps = [%{displayName: "Boots", isChecked: false}, %{displayName: "Map", isChecked: true}]
 
