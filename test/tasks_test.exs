@@ -101,7 +101,6 @@ defmodule KuToDo.TasksTest do
     {:ok, _} = Tasks.edit(alice, list, {:add, "Pack"})
     [%{id: task}] = Tasks.workspace(bob, list).tasks
     {:ok, _} = Tasks.edit(carol, list, {:assign, task, "alice"})
-    {:ok, _} = Tasks.edit(bob, list, :star_list)
     {:ok, _} = Tasks.edit(alice, list, :star_list)
     {:ok, _} = Tasks.edit(bob, list, {:star_task, task})
     {:ok, _} = Tasks.edit(bob, list, {:revoke, "alice"})
@@ -113,7 +112,7 @@ defmodule KuToDo.TasksTest do
              Tasks.workspace(bob, list)
 
     {:ok, _} = Tasks.edit(carol, list, {:share, "alice"})
-    refute Tasks.workspace(alice, list).active.starred
+    assert Tasks.workspace(alice, list).active.starred
     {:ok, _} = Tasks.edit(carol, list, {:revoke, "alice"})
     assert {:error, _} = Tasks.edit(alice, list, {:share, "alice"})
   end
@@ -191,7 +190,7 @@ defmodule KuToDo.TasksTest do
     assert server.next_action.params.board.active.name == "Next"
   end
 
-  test "stars sort lists and tasks for the current user only", %{owner: owner, member: member} do
+  test "either member can change the shared list and task stars", %{owner: owner, member: member} do
     {:ok, list} = Tasks.create_list(owner, "Weekend")
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
     {:ok, _} = Tasks.edit(owner, list, {:add, "First"})
@@ -203,11 +202,11 @@ defmodule KuToDo.TasksTest do
     assert [%{id: ^list, starred: true}, _] = board.lists
     assert [%{title: "First", starred: true}, %{starred: false}] = board.tasks
     owner_board = Tasks.workspace(owner, list)
-    refute owner_board.active.starred
-    assert [%{title: "Second"}, %{starred: false}] = owner_board.tasks
-    assert {:ok, ^list} = Tasks.edit(member, list, :star_list)
-    assert {:ok, ^list} = Tasks.edit(member, list, {:star_task, first.id})
-    assert Tasks.workspace(member, list).tasks == owner_board.tasks
+    assert owner_board.active.starred
+    assert owner_board.tasks == board.tasks
+    assert {:ok, ^list} = Tasks.edit(owner, list, :star_list)
+    assert {:ok, ^list} = Tasks.edit(owner, list, {:star_task, first.id})
+    assert [%{title: "Second"}, %{starred: false}] = Tasks.workspace(member, list).tasks
     refute Tasks.workspace(member, list).active.starred
   end
 
@@ -276,7 +275,7 @@ defmodule KuToDo.TasksTest do
     assert Tasks.workspace(carol, list).members == ["alice", "carol"]
     {:ok, _} = Tasks.edit(owner, list, {:share, "bob"})
 
-    assert %{active: %{starred: false}, tasks: [%{assignee: nil, starred: false}]} =
+    assert %{active: %{starred: true}, tasks: [%{assignee: nil, starred: true}]} =
              Tasks.workspace(member, list)
   end
 

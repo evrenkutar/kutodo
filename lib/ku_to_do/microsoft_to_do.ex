@@ -97,7 +97,7 @@ defmodule KuToDo.MicrosoftToDo do
       case destination(user_id, list.name, matches) do
         {:ok, id} ->
           items = Enum.flat_map(groups[list.key], & &1.items)
-          {added, done, nested} = insert_new(user_id, id, items)
+          {added, done, nested} = insert_new(id, items)
 
           result = %{
             created: stats.created + if(matches == [], do: 1, else: 0),
@@ -123,7 +123,7 @@ defmodule KuToDo.MicrosoftToDo do
     {:error, "Multiple private lists match “#{name}”. Rename one and retry."}
   end
 
-  defp insert_new(user_id, list_id, items) do
+  defp insert_new(list_id, items) do
     sql = "SELECT id, title, parent_id FROM tasks WHERE list_id = ? ORDER BY id DESC"
     rows = Repo.query!(sql, [list_id]).rows
     nested = restore_steps(list_id, rows, items)
@@ -147,15 +147,12 @@ defmodule KuToDo.MicrosoftToDo do
           flag = if item.done, do: 1, else: 0
 
           sql = """
-          INSERT INTO tasks (list_id, parent_id, title, done, created_at, done_at)
-          VALUES (?1, ?2, ?3, ?4, unixepoch(), CASE WHEN ?4 THEN unixepoch() END) RETURNING id
+          INSERT INTO tasks (list_id, parent_id, title, done, starred, created_at, done_at)
+          VALUES (?1, ?2, ?3, ?4, ?5, unixepoch(), CASE WHEN ?4 THEN unixepoch() END) RETURNING id
           """
 
-          [[id]] = Repo.query!(sql, [list_id, parent, item.title, flag]).rows
-
-          if item.starred do
-            Repo.query!("INSERT INTO task_stars (task_id, user_id) VALUES (?, ?)", [id, user_id])
-          end
+          star = if item.starred, do: 1, else: 0
+          [[id]] = Repo.query!(sql, [list_id, parent, item.title, flag, star]).rows
 
           {Map.put(ids, key, [id]), added + 1, done + flag}
         end

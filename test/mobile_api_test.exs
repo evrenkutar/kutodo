@@ -25,7 +25,7 @@ defmodule KuToDoWeb.MobileAPITest do
     assert {404, _} = request(:get, "/pictures/#{key}", other)
   end
 
-  test "a failed move does not prevent a later personal star", %{token: token, list: list} do
+  test "a failed move does not prevent a later star", %{token: token, list: list} do
     {other, _} = login("other")
     target = Tasks.workspace(other).active.id
     id = Ecto.UUID.generate()

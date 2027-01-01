@@ -28,7 +28,7 @@ defmodule KuToDo.TaskOrderTest do
     assert titles(user, list) == ~w(D C B A)
   end
 
-  test "completed starred task order is personal and removed on revocation", %{
+  test "completed starred task order is shared and survives revocation", %{
     user: owner,
     list: list
   } do
@@ -45,11 +45,15 @@ defmodule KuToDo.TaskOrderTest do
     move = op("task_order", a.id, [b.id, "before"])
     assert [] = Sync.push(guest, list, [move])
     assert titles(guest, list) == ~w(A B)
-    assert titles(owner, list) == ~w(B A)
+    assert titles(owner, list) == ~w(A B)
+    assert [] = Sync.push(owner, list, [op("task_order", b.id, [a.id, "before"])])
+    assert [] = Sync.push(guest, list, [move])
+    assert titles(guest, list) == ~w(B A)
+    assert [] = Sync.push(guest, list, [op("task_order", a.id, [b.id, "before"])])
     {:ok, ^list} = Tasks.edit(owner, list, {:revoke, "guest"})
     assert [_] = Sync.push(guest, list, [move])
     {:ok, ^list} = Tasks.edit(owner, list, {:share, "guest"})
-    assert titles(guest, list) == ~w(B A)
+    assert titles(guest, list) == ~w(A B)
   end
 
   test "rejects steps, other lists and changes across completion or star boundaries", %{

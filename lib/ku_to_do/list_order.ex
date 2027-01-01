@@ -1,5 +1,5 @@
 defmodule KuToDo.ListOrder do
-  @moduledoc "Personal sidebar ordering, shared by the Hologram client and sync server."
+  @moduledoc "Shared list and task ordering for the Hologram client and sync server."
 
   # Dropping onto a row takes its position. Record the side explicitly so replaying
   # a pending drop against an already updated snapshot can't reverse it.

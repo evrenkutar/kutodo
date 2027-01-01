@@ -50,13 +50,11 @@ defmodule KuToDo.Tasks do
 
   def visible_lists(user_id) when is_integer(user_id) do
     sql = """
-    SELECT l.id, l.name, l.icon, u.username, l.owner_id, s.user_id IS NOT NULL AS starred,
+    SELECT l.id, l.name, l.icon, u.username, l.owner_id, l.starred,
            EXISTS (SELECT 1 FROM memberships WHERE list_id = l.id)
     FROM lists l JOIN users u ON u.id = l.owner_id
-    LEFT JOIN list_stars s ON s.list_id = l.id AND s.user_id = ?1
-    LEFT JOIN list_positions p ON p.list_id = l.id AND p.user_id = ?1
     WHERE l.owner_id = ?1 OR l.id IN (SELECT list_id FROM memberships WHERE user_id = ?1)
-    ORDER BY starred DESC, p.position NULLS LAST, l.id
+    ORDER BY l.starred DESC, l.position NULLS LAST, l.id
     """
 
     for [id, name, icon, owner, owner_id, starred, shared] <- Repo.query!(sql, [user_id]).rows do
@@ -92,8 +90,8 @@ defmodule KuToDo.Tasks do
     for [username, picture] <- Repo.query!(sql, [list_id]).rows, do: {username, picture}
   end
 
-  # New tasks have no personal position yet and precede manually ordered rows.
-  @task_order "starred DESC, p.position NULLS FIRST, t.id DESC"
+  # New tasks precede manually ordered rows.
+  @task_order "t.starred DESC, t.position NULLS FIRST, t.id DESC"
 
   defp tasks(list_id, user_id, detail) do
     all = if detail in [:all, :sync], do: 1, else: 0
@@ -103,12 +101,10 @@ defmodule KuToDo.Tasks do
 
     sql = """
     SELECT COALESCE(parent.operation, t.parent_id), COALESCE(r.operation, t.id),
-           t.title, t.done, u.username, s.user_id IS NOT NULL AS starred,
+           t.title, t.done, u.username, t.starred,
            t.due_date, t.due_time, CASE WHEN ? OR t.id = ? THEN t.note END, t.created_at, t.done_at
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
-    LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
-    LEFT JOIN task_positions p ON p.task_id = t.id AND p.user_id = ?3
     LEFT JOIN sync_receipts r ON r.task_id = t.id AND r.user_id = ?
     LEFT JOIN sync_receipts parent ON parent.task_id = t.parent_id AND parent.user_id = ?
     WHERE t.list_id = ? AND (? OR t.parent_id IS NULL OR t.parent_id = ?)
@@ -116,7 +112,7 @@ defmodule KuToDo.Tasks do
     """
 
     rows =
-      Repo.query!(sql, [all, task_id, user_id, alias_user, alias_user, list_id, all, task_id]).rows
+      Repo.query!(sql, [all, task_id, alias_user, alias_user, list_id, all, task_id]).rows
 
     groups =
       Enum.group_by(rows, &hd/1, fn row ->
@@ -225,19 +221,16 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list, {:task_order, id, target, side}, user) when is_integer(id) do
+  defp apply_change(list, {:task_order, id, target, side}, _) when is_integer(id) do
     sql = """
-    SELECT t.id, s.user_id IS NOT NULL AS starred
-    FROM tasks t
-    LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?1
-    LEFT JOIN task_positions p ON p.task_id = t.id AND p.user_id = ?1
-    WHERE t.list_id = ?2 AND t.parent_id IS NULL
-    AND t.done = (SELECT done FROM tasks WHERE list_id = ?2 AND id = ?3)
+    SELECT t.id, t.starred FROM tasks t
+    WHERE t.list_id = ?1 AND t.parent_id IS NULL
+    AND t.done = (SELECT done FROM tasks WHERE list_id = ?1 AND id = ?2)
     ORDER BY #{@task_order}
     """
 
     rows =
-      for [task, star] <- Repo.query!(sql, [user, list, id]).rows, do: %{id: task, starred: star}
+      for [task, star] <- Repo.query!(sql, [list, id]).rows, do: %{id: task, starred: star}
 
     case KuToDo.ListOrder.move(rows, id, target, side) do
       nil ->
@@ -245,13 +238,11 @@ defmodule KuToDo.Tasks do
 
       ordered ->
         sql = """
-        INSERT INTO task_positions (user_id, task_id, position)
-        SELECT ?, value, key FROM json_each(?) WHERE true
-        ON CONFLICT(user_id, task_id) DO UPDATE SET position = excluded.position
-        WHERE position != excluded.position
+        UPDATE tasks SET position = j.key FROM json_each(?) j
+        WHERE tasks.id = j.value AND tasks.position IS NOT j.key
         """
 
-        Repo.query!(sql, [user, Jason.encode!(Enum.map(ordered, & &1.id))])
+        Repo.query!(sql, [Jason.encode!(Enum.map(ordered, & &1.id))])
         {:ok, list}
     end
   end
@@ -261,32 +252,35 @@ defmodule KuToDo.Tasks do
       nil ->
         {:error, "Lists changed or unavailable. Check your list order."}
 
-      ordered ->
+      _ordered ->
+        # Both endpoints are visible and in the same star group. Insert into
+        # the global order, preserving the relative order of every other row.
         sql = """
-        INSERT INTO list_positions (user_id, list_id, position)
-        SELECT ?, value, key FROM json_each(?) WHERE true
-        ON CONFLICT(user_id, list_id) DO UPDATE SET position = excluded.position
+        WITH ranked AS (
+          SELECT id, row_number() OVER (ORDER BY position NULLS LAST, id) AS rank
+          FROM lists WHERE starred = (SELECT starred FROM lists WHERE id = ?1)
+        ), moved AS (
+          SELECT id, CASE WHEN id = ?1 THEN (SELECT rank FROM ranked WHERE id = ?2) * 2 + ?3
+                          ELSE rank * 2 END AS sort_key FROM ranked
+        ), ordered AS (
+          SELECT id, row_number() OVER (ORDER BY sort_key) AS rank FROM moved
+        )
+        UPDATE lists SET position = ordered.rank FROM ordered
+        WHERE lists.id = ordered.id AND lists.position IS NOT ordered.rank
         """
 
-        Repo.query!(sql, [user, Jason.encode!(Enum.map(ordered, & &1.id))])
+        Repo.query!(sql, [id, target, if(side == "before", do: -1, else: 1)])
         {:ok, list}
     end
   end
 
-  defp apply_change(list_id, :star_list, user_id) do
-    toggle_star(:list, list_id, user_id)
+  defp apply_change(list_id, :star_list, _) do
+    Repo.query!("UPDATE lists SET starred = NOT starred WHERE id = ?", [list_id])
     {:ok, list_id}
   end
 
-  defp apply_change(list_id, {:star_task, id}, user_id) when is_integer(id) do
-    case Repo.query!("SELECT id FROM tasks WHERE list_id = ? AND id = ?", [list_id, id]).rows do
-      [[^id]] ->
-        toggle_star(:task, id, user_id)
-        {:ok, list_id}
-
-      [] ->
-        @denied
-    end
+  defp apply_change(list_id, {:star_task, id}, _) when is_integer(id) do
+    change_one("UPDATE tasks SET starred = NOT starred WHERE list_id = ? AND id = ?", list_id, id)
   end
 
   defp apply_change(list_id, {:assign, id, ""}, _) when is_integer(id) do
@@ -336,17 +330,12 @@ defmodule KuToDo.Tasks do
     end
   end
 
-  defp apply_change(list_id, {:starred, id, value}, user) when is_boolean(value) do
-    sql =
-      "SELECT EXISTS(SELECT 1 FROM task_stars WHERE task_id = tasks.id AND user_id = ?) FROM tasks WHERE list_id = ? AND id = ?"
+  defp apply_change(list_id, {:starred, id, value}, _) when is_boolean(value) do
+    sql = "UPDATE tasks SET starred = ? WHERE list_id = ? AND id = ?"
 
-    case Repo.query!(sql, [user, list_id, id]).rows do
-      [[current]] ->
-        if current == 1 != value, do: toggle_star(:task, id, user)
-        {:ok, list_id}
-
-      [] ->
-        @denied
+    case Repo.query!(sql, [if(value, do: 1, else: 0), list_id, id]).num_rows do
+      1 -> {:ok, list_id}
+      _ -> @denied
     end
   end
 
@@ -429,7 +418,7 @@ defmodule KuToDo.Tasks do
     case Repo.query!(sql, [Accounts.normalize(name), user_id]).rows do
       [[target]] ->
         # If removing the original owner, swap storage roles first. Only the departing
-        # user's membership should fire the trigger that clears stars and assignments.
+        # user's membership should fire the trigger that clears assignments.
         transfer = "UPDATE lists SET owner_id = ? WHERE id = ? AND owner_id = ?"
 
         if Repo.query!(transfer, [user_id, list_id, target]).num_rows == 1 do
@@ -449,24 +438,16 @@ defmodule KuToDo.Tasks do
 
   defp apply_change(_, _, _), do: @denied
 
-  # Only destination members may retain an assignment or a personal star.
+  # Only destination members may retain an assignment.
   @assignee "CASE WHEN assignee_id IN (#{@member_ids}) THEN assignee_id END"
 
   defp transfer(:move, list, id, target) do
     sql = """
-    UPDATE tasks SET list_id = ?1, assignee_id = #{@assignee}
+    UPDATE tasks SET list_id = ?1, position = NULL, assignee_id = #{@assignee}
     WHERE list_id = ?2 AND (id = ?3 OR parent_id = ?3)
     """
 
     Repo.query!(sql, [target, list, id])
-    Repo.query!("DELETE FROM task_positions WHERE task_id = ?", [id])
-
-    stars = """
-    DELETE FROM task_stars WHERE user_id NOT IN (#{@member_ids})
-    AND task_id IN (SELECT id FROM tasks WHERE id = ?2 OR parent_id = ?2)
-    """
-
-    Repo.query!(stars, [target, id])
   end
 
   defp transfer(:clone, list, id, target) do
@@ -485,14 +466,6 @@ defmodule KuToDo.Tasks do
     """
 
     Repo.query!(steps, [target, list, id, copy])
-  end
-
-  defp toggle_star(kind, id, user_id) when kind in [:list, :task] do
-    delete = "DELETE FROM #{kind}_stars WHERE #{kind}_id = ? AND user_id = ?"
-
-    if Repo.query!(delete, [id, user_id]).num_rows == 0 do
-      Repo.query!("INSERT INTO #{kind}_stars (#{kind}_id, user_id) VALUES (?, ?)", [id, user_id])
-    end
   end
 
   defp change_one(sql, list_id, value) do

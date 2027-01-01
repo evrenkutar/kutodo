@@ -27,7 +27,7 @@ defmodule KuToDo.SyncTest do
     assert [%{subtasks: [%{done_at: nil}]}] = Tasks.workspace(ctx.user, ctx.list, :all).tasks
   end
 
-  test "personal order survives replay, new lists and selection changes", %{user: user, list: a} do
+  test "sidebar order survives replay, new lists and selection changes", %{user: user, list: a} do
     {:ok, b} = Tasks.create_list(user, "B")
     {:ok, c} = Tasks.create_list(user, "C")
     board = TasksPage.load_board(user, b)
@@ -45,7 +45,7 @@ defmodule KuToDo.SyncTest do
     assert Enum.map(Tasks.workspace(user).lists, & &1.id) == [a, b, c, d]
   end
 
-  test "only accessible lists in the same star group move, independently per member", ctx do
+  test "only accessible lists in the same star group move for all members", ctx do
     {:ok, other} = Accounts.register("guest", Base.encode64(:crypto.strong_rand_bytes(18)))
     {:ok, b} = Tasks.create_list(ctx.user, "B")
     {:ok, c} = Tasks.create_list(ctx.user, "C")
@@ -59,7 +59,7 @@ defmodule KuToDo.SyncTest do
     move = op("list_order", c, [b, "before"])
     assert [] = Sync.push(other, own, [move])
     assert Enum.map(Tasks.workspace(other).lists, & &1.id) == [c, b, own]
-    assert Enum.map(Tasks.workspace(ctx.user).lists, & &1.id) == [ctx.list, b, c]
+    assert Enum.map(Tasks.workspace(ctx.user).lists, & &1.id) == [c, b, ctx.list]
     {:ok, ^b} = Tasks.edit(ctx.user, b, {:revoke, "guest"})
 
     assert [_, _, _] =
@@ -69,10 +69,24 @@ defmodule KuToDo.SyncTest do
                op("list_order", c, [b, "after"])
              ])
 
-    assert Repo.query!("SELECT list_id FROM list_positions WHERE user_id = ? AND list_id = ?", [
-             other,
-             b
-           ]).rows == []
+    assert Enum.map(Tasks.workspace(other).lists, & &1.id) == [c, own]
+    assert Enum.map(Tasks.workspace(ctx.user).lists, & &1.id) == [c, b, ctx.list]
+  end
+
+  test "sidebar moves preserve the relative order of hidden and untouched lists", ctx do
+    {:ok, other} = Accounts.register("guest", Base.encode64(:crypto.strong_rand_bytes(18)))
+    own = Tasks.workspace(other).active.id
+    {:ok, b} = Tasks.create_list(ctx.user, "B")
+    {:ok, hidden} = Tasks.create_list(ctx.user, "Private")
+    {:ok, c} = Tasks.create_list(ctx.user, "C")
+    for id <- [b, c], do: Tasks.edit(ctx.user, id, {:share, "guest"})
+
+    assert [] = Sync.push(other, own, [op("list_order", b, [c, "after"])])
+    assert Enum.map(Tasks.visible_lists(other), & &1.id) == [own, c, b]
+    assert Enum.map(Tasks.visible_lists(ctx.user), & &1.id) == [ctx.list, hidden, c, b]
+    assert [] = Sync.push(ctx.user, c, [op("list_order", b, [hidden, "before"])])
+    assert Enum.map(Tasks.visible_lists(other), & &1.id) == [own, b, c]
+    assert Enum.map(Tasks.visible_lists(ctx.user), & &1.id) == [ctx.list, b, hidden, c]
   end
 
   test "open and completed pages are independent and clamp when the last row moves" do
@@ -251,10 +265,10 @@ defmodule KuToDo.SyncTest do
     assert {:ok, _} = Tasks.edit(member, ctx.list, {:move, task.id, target})
     assert [%{assignee: nil, subtasks: [^step]}] = Tasks.workspace(member, target).tasks
     Tasks.edit(member, target, {:share, "owner"})
-    assert [%{starred: false}] = Tasks.workspace(ctx.user, target).tasks
+    assert [%{starred: true}] = Tasks.workspace(ctx.user, target).tasks
     Tasks.edit(member, target, {:assign, task.id, "member"})
     assert {:ok, _} = Tasks.edit(ctx.user, target, {:clone, task.id, ctx.list})
-    assert [%{assignee: "member"}] = Tasks.workspace(ctx.user, ctx.list).tasks
+    assert [%{assignee: "member", starred: false}] = Tasks.workspace(ctx.user, ctx.list).tasks
   end
 
   test "pending transfers reject unseen notes and new subtasks", ctx do
