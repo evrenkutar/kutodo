@@ -10,8 +10,8 @@ defmodule KuToDoWeb.DueDate do
     ~HOLO"""
     {%if @edit}
       <div class="space-y-1">
-        <div class="flex items-end gap-2">
-          <label class="min-w-0 flex-1 text-sm font-semibold">
+        <div class="flex flex-wrap items-end gap-x-2">
+          <label class="grid min-w-0 flex-[1_1_12rem] grid-cols-1 text-sm font-semibold">
             Due date
             <input type="date" min="0001-01-01" max="9999-12-31" aria-label={"Due date for " <> @task.title} value={@task[:due_date] || ""} $change={action: :queue, target: "page", params: %{kind: "set_due_date", id: @task.id, parent: @parent, time: @task[:due_time]}} />
           </label>
@@ -20,8 +20,8 @@ defmodule KuToDoWeb.DueDate do
           {/if}
         </div>
         {%if @task[:due_date]}
-          <div class="flex items-end gap-2">
-            <label class="min-w-0 flex-1 text-sm font-semibold">
+          <div class="flex flex-wrap items-end gap-x-2">
+            <label class="grid min-w-0 flex-[1_1_12rem] grid-cols-1 text-sm font-semibold">
               Time (optional)
               <input type="time" aria-label={"Due time for " <> @task.title} value={@task[:due_time] || ""} $change={action: :queue, target: "page", params: %{kind: "set_due_date", id: @task.id, parent: @parent, date: @task[:due_date]}} />
             </label>
