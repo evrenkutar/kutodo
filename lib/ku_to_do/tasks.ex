@@ -92,6 +92,9 @@ defmodule KuToDo.Tasks do
     for [username, picture] <- Repo.query!(sql, [list_id]).rows, do: {username, picture}
   end
 
+  # New tasks have no personal position yet and precede manually ordered rows.
+  @task_order "starred DESC, p.position NULLS FIRST, t.id DESC"
+
   defp tasks(list_id, user_id, detail) do
     all = if detail in [:all, :sync], do: 1, else: 0
     # Keep the creator's local IDs stable across acknowledgements and reloads.
@@ -105,10 +108,11 @@ defmodule KuToDo.Tasks do
     FROM tasks t
     LEFT JOIN users u ON u.id = t.assignee_id
     LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?
+    LEFT JOIN task_positions p ON p.task_id = t.id AND p.user_id = ?3
     LEFT JOIN sync_receipts r ON r.task_id = t.id AND r.user_id = ?
     LEFT JOIN sync_receipts parent ON parent.task_id = t.parent_id AND parent.user_id = ?
     WHERE t.list_id = ? AND (? OR t.parent_id IS NULL OR t.parent_id = ?)
-    ORDER BY starred DESC, t.id DESC
+    ORDER BY #{@task_order}
     """
 
     rows =
@@ -218,6 +222,37 @@ defmodule KuToDo.Tasks do
       end
     else
       {:error, "Use up to 4,000 characters for the note."}
+    end
+  end
+
+  defp apply_change(list, {:task_order, id, target, side}, user) when is_integer(id) do
+    sql = """
+    SELECT t.id, s.user_id IS NOT NULL AS starred
+    FROM tasks t
+    LEFT JOIN task_stars s ON s.task_id = t.id AND s.user_id = ?1
+    LEFT JOIN task_positions p ON p.task_id = t.id AND p.user_id = ?1
+    WHERE t.list_id = ?2 AND t.parent_id IS NULL
+    AND t.done = (SELECT done FROM tasks WHERE list_id = ?2 AND id = ?3)
+    ORDER BY #{@task_order}
+    """
+
+    rows =
+      for [task, star] <- Repo.query!(sql, [user, list, id]).rows, do: %{id: task, starred: star}
+
+    case KuToDo.ListOrder.move(rows, id, target, side) do
+      nil ->
+        {:error, "Tasks changed or unavailable. Check your task order."}
+
+      ordered ->
+        sql = """
+        INSERT INTO task_positions (user_id, task_id, position)
+        SELECT ?, value, key FROM json_each(?) WHERE true
+        ON CONFLICT(user_id, task_id) DO UPDATE SET position = excluded.position
+        WHERE position != excluded.position
+        """
+
+        Repo.query!(sql, [user, Jason.encode!(Enum.map(ordered, & &1.id))])
+        {:ok, list}
     end
   end
 
@@ -424,6 +459,7 @@ defmodule KuToDo.Tasks do
     """
 
     Repo.query!(sql, [target, list, id])
+    Repo.query!("DELETE FROM task_positions WHERE task_id = ?", [id])
 
     stars = """
     DELETE FROM task_stars WHERE user_id NOT IN (#{@member_ids})

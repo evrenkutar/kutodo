@@ -52,6 +52,14 @@ defmodule KuToDo.Sync do
        when is_integer(id) and is_integer(target) and side in ["before", "after"],
        do: {:ok, {:list_order, id, target, side}}
 
+  defp change(user, _, %{"kind" => "task_order", "id" => source, "value" => [target, side]})
+       when side in ["before", "after"] do
+    with {:ok, id} <- resolve(user, source),
+         {:ok, destination} <- resolve(user, target) do
+      {:ok, {:task_order, id, destination, side}}
+    end
+  end
+
   defp change(user, list, %{"id" => ref, "kind" => kind, "value" => value} = op) do
     with {:ok, id} <- resolve(user, ref) do
       case kind do
